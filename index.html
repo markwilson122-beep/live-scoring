@@ -1,0 +1,1650 @@
+<!DOCTYPE html>
+<html>
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Live Scoring</title>
+<meta name="theme-color" content="#0b1f3a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Live Scoring">
+<style>
+:root { --navy:#0b1f3a; --panel:#132a4d; --line:#24467a; --yellow:#ffd400; --grey:#9fb0c6; --green:#3ecf8e; --red:#ff7b7b; }
+* { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+html, body { margin:0; background:var(--navy); color:#fff; font-family:-apple-system, system-ui, "Segoe UI", Roboto, Arial, sans-serif; }
+body { min-height:100vh; -webkit-user-select:none; user-select:none; }
+button { font-family:inherit; cursor:pointer; touch-action:manipulation; }
+.top { position:sticky; top:0; z-index:5; background:var(--navy); display:flex; align-items:center; justify-content:space-between; padding:10px 12px; border-bottom:1px solid var(--line); }
+.brand { font-weight:800; letter-spacing:.1em; font-size:15px; }
+.status { font-size:13px; color:var(--grey); text-align:right; }
+.status.ok { color:var(--green); } .status.wait { color:var(--yellow); } .status.err { color:var(--red); }
+.wrap { max-width:560px; margin:0 auto; padding-bottom:28px; }
+.bar { background:var(--yellow); color:var(--navy); font-weight:800; letter-spacing:.06em; text-transform:uppercase; font-size:14px; padding:9px 12px; margin-top:12px; display:flex; justify-content:space-between; align-items:center; }
+.bar .link { color:var(--navy); font-weight:800; }
+.link { background:none; border:0; color:var(--yellow); font-size:14px; text-decoration:underline; padding:6px 4px; }
+.btn { display:block; width:calc(100% - 24px); margin:10px 12px; min-height:64px; padding:12px 14px; border-radius:12px; border:2px solid var(--line); background:var(--panel); color:#fff; font-size:18px; text-align:left; }
+.btn:active { border-color:var(--yellow); }
+.btn small { display:block; color:var(--grey); font-size:14px; margin-top:3px; }
+.btn.ghost { background:transparent; border-color:transparent; min-height:48px; font-size:15px; color:var(--grey); }
+.grid2 { display:grid; grid-template-columns:1fr 1fr; gap:10px; padding:10px 12px; }
+.grid2 .btn { width:auto; margin:0; min-height:72px; }
+.name { display:block; min-width:0; }
+.name .f { display:block; color:var(--grey); font-size:13px; line-height:1.15; }
+.name .s { display:block; font-weight:800; font-size:18px; line-height:1.15; text-transform:uppercase; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.msg { text-align:center; color:var(--grey); padding:28px 12px; }
+.warn { margin:10px 12px; padding:10px 12px; border-radius:10px; background:#4a1f26; color:#ffd6d6; font-size:14px; }
+.hole { display:flex; align-items:center; justify-content:space-between; padding:10px 12px 6px; }
+.arrow { width:64px; height:64px; border-radius:12px; border:2px solid var(--line); background:var(--panel); color:#fff; font-size:32px; line-height:1; }
+.arrow:disabled { opacity:.3; }
+.holeno { text-align:center; }
+.holeno b { display:block; font-size:30px; letter-spacing:.04em; }
+.holeno span { color:var(--grey); font-size:15px; }
+.strip { display:flex; gap:5px; overflow-x:auto; padding:2px 12px 8px; scrollbar-width:none; }
+.strip::-webkit-scrollbar { display:none; }
+.chip { flex:0 0 32px; height:32px; border-radius:16px; border:1px solid var(--line); background:transparent; color:var(--grey); font-size:13px; padding:0; }
+.chip.done { background:#1c4a3a; border-color:#2f7d5c; color:#fff; }
+.chip.cur { border:2px solid var(--yellow); color:var(--yellow); font-weight:800; }
+.prow { display:grid; grid-template-columns:1fr 60px 50px; align-items:center; gap:8px; width:calc(100% - 24px); margin:7px 12px; padding:8px 10px; min-height:68px; border-radius:12px; background:var(--panel); border:2px solid var(--line); color:#fff; text-align:left; }
+.prow.act { border-color:var(--yellow); box-shadow:0 0 0 1px var(--yellow) inset; }
+.meta { display:block; color:var(--grey); font-size:12px; margin-top:3px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.meta .shots { color:var(--yellow); }
+.meta .bad { color:var(--red); font-weight:700; }
+.gross { height:52px; border-radius:10px; background:var(--navy); display:flex; align-items:center; justify-content:center; font-size:28px; font-weight:800; }
+.gross.empty { color:#44618f; }
+.pts { text-align:center; font-size:22px; font-weight:800; }
+.pts small { display:block; font-size:11px; color:var(--grey); font-weight:400; }
+.pad { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; padding:10px 12px; }
+.pad.pin { grid-template-columns:repeat(3,1fr); max-width:360px; margin:0 auto; }
+.key { height:64px; border-radius:12px; border:2px solid var(--line); background:var(--panel); color:#fff; font-size:26px; font-weight:700; }
+.key:active { background:var(--yellow); color:var(--navy); }
+.key.par { border-color:var(--yellow); }
+.key.wide { grid-column:span 2; font-size:18px; }
+.key.go { background:var(--yellow); color:var(--navy); border-color:var(--yellow); font-weight:800; text-transform:uppercase; }
+.key:disabled { opacity:.35; }
+.pinbox { display:flex; justify-content:center; gap:14px; margin:22px 0 14px; min-height:20px; }
+.pinbox i { width:18px; height:18px; border-radius:50%; border:2px solid var(--grey); }
+.pinbox i.on { background:var(--yellow); border-color:var(--yellow); }
+.who { text-align:center; color:var(--grey); font-size:13px; margin-top:4px; }
+.sum { display:grid; grid-template-columns:1fr 60px 60px; align-items:center; gap:8px; margin:7px 12px; padding:10px; border-radius:12px; background:var(--panel); }
+.sum b { font-size:22px; text-align:center; }
+.sum span.c { text-align:center; color:var(--grey); font-size:14px; }
+.modes { display:flex; padding:10px 12px 0; max-width:560px; margin:0 auto; }
+.mode { flex:1; height:46px; border:2px solid var(--line); background:var(--panel); color:var(--grey); font-weight:800; text-transform:uppercase; letter-spacing:.05em; font-size:13px; }
+.mode:first-child { border-radius:10px 0 0 10px; }
+.mode:last-child { border-radius:0 10px 10px 0; border-left:0; }
+.mode.on { background:var(--yellow); color:var(--navy); border-color:var(--yellow); }
+.tabs { display:flex; gap:6px; overflow-x:auto; padding:12px 12px 0; scrollbar-width:none; }
+.tabs::-webkit-scrollbar { display:none; }
+.tab { flex:0 0 auto; height:40px; padding:0 15px; border-radius:20px; border:1px solid var(--line); background:transparent; color:var(--grey); font-weight:700; font-size:14px; }
+.tab.on { background:#fff; color:var(--navy); border-color:#fff; }
+.lb { margin:0 12px; }
+.lrow { display:grid; align-items:center; gap:4px; min-height:46px; padding:4px 4px; border-bottom:1px solid var(--line); }
+.lrow:nth-child(even) { background:rgba(255,255,255,.025); }
+.lrow.head { min-height:30px; color:var(--grey); font-size:11px; text-transform:uppercase; letter-spacing:.04em; background:none; }
+.lrow .pos { font-weight:800; font-size:15px; text-align:center; }
+.lrow .pos.gold { color:#e0b84a; }
+.lrow .n { text-align:center; font-size:13px; color:var(--grey); }
+.lrow .tot { text-align:center; font-weight:800; font-size:18px; }
+.lrow .name .f { font-size:11px; }
+.lrow .name .s { font-size:15px; }
+.lrow .name .s.pair { font-size:13px; white-space:normal; }
+.upd { text-align:center; color:var(--grey); font-size:12px; margin-top:10px; }
+.note { color:var(--grey); font-size:12px; margin:8px 12px 0; }
+.dgroup { margin:8px 12px; padding:10px 12px; border-radius:12px; background:var(--panel); }
+.dgroup .tt { color:var(--yellow); font-weight:800; font-size:14px; margin-bottom:6px; }
+.dgroup .pl { display:grid; grid-template-columns:1fr 1fr; gap:6px 10px; }
+.foot { text-align:center; margin:16px 0 4px; }
+.orow { display:flex; align-items:center; justify-content:space-between; gap:10px; margin:0 12px; padding:10px 4px; border-bottom:1px solid var(--line); font-size:15px; }
+.orow > span { min-width:0; }
+.orow small { display:block; color:var(--grey); font-size:12px; margin-top:2px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.sbtn { flex:0 0 auto; min-width:78px; height:44px; border-radius:10px; border:2px solid var(--yellow); background:transparent; color:var(--yellow); font-weight:800; font-size:14px; }
+.btn.compact { min-height:56px; padding:8px 12px; font-size:16px; margin:6px 12px; }
+.btn.compact small { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.btn.primary { background:var(--yellow); color:var(--navy); border-color:var(--yellow); font-weight:800; text-align:center; text-transform:uppercase; }
+.btn.center { text-align:center; }
+.btn.danger { color:var(--red); }
+.form { padding:4px 12px; }
+.fld { margin:10px 0; }
+.fld label { display:block; color:var(--grey); font-size:12px; margin-bottom:4px; text-transform:uppercase; letter-spacing:.04em; }
+.fld input, .fld select { width:100%; height:48px; border-radius:10px; border:2px solid var(--line); background:var(--panel); color:#fff; font-size:16px; padding:0 12px; -webkit-user-select:text; user-select:text; }
+.fld .ro { color:var(--grey); font-size:15px; padding:4px 0; }
+.holes { display:grid; grid-template-columns:repeat(9,1fr); gap:4px; }
+.holes div { text-align:center; }
+.holes span { display:block; color:var(--grey); font-size:11px; }
+.holes input { height:42px; padding:0; text-align:center; }
+.probs { margin:8px 12px; padding:10px 12px; border-radius:10px; background:#3a2a10; color:#ffe3a3; font-size:14px; line-height:1.5; }
+.okline { color:var(--green); font-size:14px; }
+.ntpbox { margin:10px 12px 0; padding:10px 12px; border-radius:12px; background:var(--panel); }
+.ntpbox .tt { color:var(--yellow); font-weight:800; font-size:13px; text-transform:uppercase; letter-spacing:.06em; margin-bottom:4px; }
+.nrow { display:grid; grid-template-columns:70px 1fr; align-items:center; gap:8px; padding:6px 0; }
+.nrow + .nrow { border-top:1px solid var(--line); }
+.nh { font-weight:800; font-size:14px; }
+.nh small { display:block; color:var(--grey); font-weight:400; font-size:11px; }
+.nt { color:var(--grey); font-size:14px; }
+.ntptag { display:block; color:var(--yellow); font-size:12px; font-weight:800; text-transform:uppercase; letter-spacing:.05em; margin-top:2px; }
+.chip.np { box-shadow:inset 0 -3px 0 var(--yellow); }
+.ntpgrid { display:grid; grid-template-columns:repeat(6,1fr); gap:6px; padding:6px 12px; }
+.hchip { height:54px; border-radius:10px; border:2px solid var(--line); background:var(--panel); color:#fff; font-size:18px; font-weight:800; padding:0; }
+.hchip small { display:block; font-size:10px; color:var(--grey); font-weight:400; }
+.hchip.p3 { border-color:#6b8fc4; }
+.hchip.on { background:var(--yellow); color:var(--navy); border-color:var(--yellow); }
+.hchip.on small { color:var(--navy); }
+.warn { white-space:pre-line; }
+.okbox { margin:10px 12px; padding:10px 12px; border-radius:10px; background:#173d31; color:#bff3da; font-size:14px; }
+.count { display:grid; grid-template-columns:72px 1fr 72px; align-items:center; text-align:center; padding:14px 12px 4px; }
+.count .arrow { width:72px; height:64px; }
+.count b { display:block; font-size:42px; line-height:1; font-weight:800; }
+.count span { color:var(--grey); font-size:14px; }
+.seg2, .seg3 { display:grid; gap:8px; padding:8px 12px; }
+.seg2 { grid-template-columns:1fr 1fr; } .seg3 { grid-template-columns:1fr 1fr 1fr; }
+.seg2 .sbtn, .seg3 .sbtn { width:100%; height:52px; min-width:0; padding:0 4px; }
+.sbtn.on { background:var(--yellow); color:var(--navy); }
+.sbtn.wide { width:100%; height:48px; }
+.ccard { margin:10px 12px; padding:6px 12px 10px; border-radius:12px; background:var(--panel); }
+.ccard .fld input, .ccard .fld select { background:var(--navy); }
+.ctitle { color:var(--yellow); font-weight:800; font-size:14px; text-transform:uppercase; letter-spacing:.06em; padding:6px 0 0; }
+.ctitle small { color:var(--grey); font-weight:400; text-transform:none; letter-spacing:0; margin-left:6px; }
+.two { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:10px; }
+.fld select:disabled, .fld input:disabled { opacity:.55; }
+.cstat { font-size:14px; margin:2px 0 4px; }
+.cstat .bad, .badline { color:#ffb4b4; }
+.cstat .dim { color:var(--grey); }
+.teechips { display:flex; flex-wrap:wrap; gap:6px; margin:10px 0 2px; }
+.steps { padding-left:20px; margin:8px 0; font-size:15px; line-height:1.4; }
+.steps li { margin:10px 0; }
+textarea.ask { display:block; width:100%; min-height:120px; margin:8px 0; padding:10px; border-radius:10px; border:2px solid var(--line); background:var(--navy); color:#fff; font:13px/1.4 ui-monospace, Menlo, monospace; -webkit-user-select:text; user-select:text; }
+#ceAsk { max-height:160px; color:#cfd9ea; }
+.ctab { width:100%; border-collapse:collapse; table-layout:fixed; margin-top:10px; }
+.ctab th { color:var(--grey); font-size:12px; font-weight:600; text-transform:uppercase; padding:4px; }
+.ctab td { padding:3px; text-align:center; }
+.ctab td:first-child, .ctab th:first-child { width:56px; font-weight:800; }
+.ctab input { width:100%; height:44px; border-radius:8px; border:2px solid var(--line); background:var(--panel); color:#fff; text-align:center; font-size:18px; font-weight:700; padding:0; -webkit-user-select:text; user-select:text; }
+.ctab input.wrong { border-color:var(--red); }
+.ctab tr.tot td { background:#1c355f; font-weight:800; padding:8px 3px; }
+.tick { display:grid; grid-template-columns:34px 1fr; gap:10px; align-items:start; padding:12px 0; cursor:pointer; }
+.tick input { width:28px; height:28px; margin:2px 0 0; accent-color:var(--yellow); }
+.tick b { display:block; font-size:17px; }
+.tick small { display:block; color:var(--grey); font-size:13px; margin-top:2px; }
+.tick + .tick, .sbtn + .tick { border-top:1px solid var(--line); }
+.flabel { color:var(--grey); font-size:12px; text-transform:uppercase; letter-spacing:.06em; margin:8px 0 2px; }
+.plist { display:grid; grid-template-columns:1fr 1fr; gap:8px; padding:4px 12px 10px; }
+.pick { display:grid; grid-template-columns:30px 1fr; gap:6px; align-items:center; padding:8px 10px; border-radius:10px; border:2px solid var(--line); background:var(--panel); cursor:pointer; min-height:56px; }
+.pick.on { border-color:var(--yellow); }
+.pick input { width:24px; height:24px; margin:0; accent-color:var(--yellow); }
+.pick small { display:block; color:var(--grey); font-size:12px; }
+.pick b { display:block; text-transform:uppercase; font-size:15px; }
+.dcard { margin:8px 12px; padding:8px 10px 10px; border-radius:12px; background:var(--panel); border:2px solid transparent; }
+.dcard.warnc { border-color:#a8453d; }
+.dhead { display:flex; align-items:center; gap:10px; font-weight:800; color:var(--yellow); font-size:14px; text-transform:uppercase; margin-bottom:6px; }
+.dhead input.tt { width:110px; height:38px; border-radius:8px; border:2px solid var(--line); background:var(--navy); color:#fff; font-size:16px; padding:0 6px; }
+.chips { display:grid; grid-template-columns:1fr 1fr; gap:6px; }
+.pchip { text-align:left; padding:8px 10px; min-height:56px; border-radius:10px; border:2px solid var(--line); background:var(--navy); color:#fff; cursor:pointer; }
+.pchip small { display:block; color:var(--grey); font-size:12px; }
+.pchip b { display:block; text-transform:uppercase; font-size:15px; }
+.pchip i { display:block; font-style:normal; font-size:11px; color:#ffb4b4; margin-top:2px; }
+.pchip.rep { border-color:#d9534f; }
+.pchip.sel { border-color:var(--yellow); background:#3a3410; }
+.dcard .sbtn.wide { margin-top:8px; }
+.small { font-size:12px; }
+.fld { min-width:0; }
+.fld input, .fld select { min-width:0; max-width:100%; display:block; }
+.fld input[type=time], .fld input[type=date] { -webkit-appearance:none; appearance:none; text-align:left; line-height:44px; }
+.fld input::-webkit-date-and-time-value { text-align:left; }
+.two { align-items:end; }
+.rpick { display:grid; gap:8px; margin:4px 0 6px; }
+.rpick .sbtn { width:100%; min-width:0; height:46px; padding:0 4px; }
+.dmake .fld { margin:8px 0; }
+.dmake .btn { width:100%; margin:6px 0 2px; }
+.dmake .note { margin:2px 0 4px; font-size:13px; }
+.rsub { color:var(--grey); font-size:13px; padding:6px 12px 0; }
+.tagns { background:var(--navy); color:var(--yellow); border-radius:6px; padding:2px 8px; font-size:11px; letter-spacing:.04em; }
+body { padding-top:env(safe-area-inset-top); padding-bottom:env(safe-area-inset-bottom); }
+</style>
+</head>
+<body>
+<div class="top"><div class="brand">LIVE SCORING</div><div class="status" id="status"></div></div>
+<div class="modes" id="modes"></div>
+<div class="wrap" id="app"><div class="msg">Loading…</div></div>
+
+<script>
+var S = { data: null, r: null, g: null, who: null, pin: null, players: null, locked: false, hole: 1, act: 0, screen: '' };
+var Q = load('queue', {});
+var sending = false, flushTimer = null, retryTimer = null, errText = '', lastOk = false, pinEntry = '';
+
+/* ---------- helpers ---------- */
+function load(k, d) { try { var v = localStorage.getItem('ls_' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }
+function store(k, v) { try { if (v == null) localStorage.removeItem('ls_' + k); else localStorage.setItem('ls_' + k, JSON.stringify(v)); } catch (e) {} }
+// Opened from Google, the page talks to the server directly. Opened anywhere else (the GitHub page),
+// it posts each request to the Apps Script web app link instead.
+var API_URL = 'https://script.google.com/macros/s/AKfycbxSSR_sTFhkY1akgNupyNcdxCcG4azq5E2plbwNH-Zd6Rf4O-3n9hpytV9uDjYWn8uJGQ/exec';
+var IN_GOOGLE = typeof google !== 'undefined' && google.script && google.script.run;
+function call(fn) {
+  var args = Array.prototype.slice.call(arguments, 1);
+  if (IN_GOOGLE) return new Promise(function (res, rej) {
+    var r = google.script.run.withSuccessHandler(res).withFailureHandler(rej);
+    r[fn].apply(r, args);
+  });
+  return fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn: fn, args: args }) })
+    .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+    .then(function (d) { if (!d || !d.ok) throw new Error((d && d.error) || 'No reply'); return d.result; });
+}
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+function el(id) { return document.getElementById(id); }
+function view(html, keepScroll) { var y = window.scrollY; el('app').innerHTML = html; window.scrollTo(0, keepScroll ? y : 0); }
+function bind(sel, fn) { Array.prototype.forEach.call(document.querySelectorAll(sel), function (b) { b.addEventListener('click', function () { fn(b); }); }); }
+function nameHtml(p) { return '<span class="name"><span class="f">' + esc(p.first) + '</span><span class="s">' + esc(p.surname) + '</span></span>'; }
+function errParts(e) { var m = String((e && e.message) || e || ''); var i = m.indexOf('LS:'); if (i < 0) return null; var p = m.slice(i).split(':'); return { code: p[1], msg: p.slice(2).join(':').trim() }; }
+function niceErr(e) { var p = errParts(e); return p ? p.msg : 'No signal. It will keep trying.'; }
+
+/* ---------- scoring maths (same rules as the Sheet) ---------- */
+function shots(h, si) {
+  if (si == null || si === '') return h >= 0 ? Math.floor(h / 18) : -Math.floor(-h / 18);
+  if (h >= 0) return Math.floor(h / 18) + (si <= h % 18 ? 1 : 0);
+  var p = -h; return -(Math.floor(p / 18) + (si > 18 - p % 18 ? 1 : 0));
+}
+function pts(par, sh, g) { if (g === 'P') return 0; return Math.max(0, par + sh - Number(g) + 2); }
+
+/* ---------- state ---------- */
+function round() { if (!S.data) return null; return S.data.rounds.filter(function (r) { return r.id === S.r; })[0] || null; }
+function grp() { var r = round(); return r ? (r.groups.filter(function (g) { return g.group === S.g; })[0] || null) : null; }
+function qkey(pid, h) { return S.r + '|' + S.g + '|' + pid + '|' + h; }
+function grossOf(p, h) { var q = Q[qkey(p.id, h)]; if (q) return q.gross; var g = p.gross[h]; return g == null ? '' : g; }
+function totals(p) {
+  var c = round().course, t = 0, thru = 0;
+  for (var h = 1; h <= 18; h++) { var g = grossOf(p, h); if (g === '') continue; thru++; t += pts(c.par[h - 1], shots(p.hcp, c.si[h - 1]), g); }
+  return { pts: t, thru: thru };
+}
+function holeDone(h) { return S.players.every(function (p) { return grossOf(p, h) !== ''; }); }
+function firstOpenHole() { for (var h = 1; h <= 18; h++) if (!holeDone(h)) return h; return 18; }
+function firstOpenPlayer() { for (var i = 0; i < S.players.length; i++) if (grossOf(S.players[i], S.hole) === '') return i; return 0; }
+function nextOpenPlayer(from) {
+  for (var j = 1; j <= S.players.length; j++) { var i = (from + j) % S.players.length; if (grossOf(S.players[i], S.hole) === '') return i; }
+  return from;
+}
+
+/* ---------- status line ---------- */
+function setStatus() {
+  var s = el('status'), n = Object.keys(Q).length;
+  if (errText) { s.className = 'status err'; s.textContent = errText; return; }
+  if (n) { s.className = 'status wait'; s.textContent = sending ? 'Saving ' + n + '…' : n + ' waiting for signal'; return; }
+  s.className = 'status ok'; s.textContent = lastOk ? '✓ All saved' : '';
+}
+function setErr(t) { errText = t || ''; setStatus(); }
+
+/* ---------- screens ---------- */
+function showRounds() {
+  S.screen = 'rounds';
+  var h = '<div class="bar">Choose round</div>';
+  S.data.rounds.forEach(function (r) {
+    if (!r.course) { h += '<button class="btn" disabled style="opacity:.5">Round ' + esc(r.no) + '<small>Course not set yet</small></button>'; return; }
+    h += '<button class="btn" data-r="' + esc(r.id) + '">Round ' + esc(r.no) + ' · ' + esc(r.course ? r.course.name : '') +
+      '<small>' + [r.date, r.course.tees + ' tees'].filter(Boolean).map(esc).join(' · ') + (r.locked ? ' · Locked' : '') + '</small></button>';
+  });
+  if (!S.data.rounds.length) h += '<div class="msg">No rounds set up yet.</div>';
+  view(h);
+  bind('[data-r]', function (b) { S.r = b.getAttribute('data-r'); S.g = null; store('r', S.r); store('g', null); showGroups(); });
+}
+
+function showGroups() {
+  S.screen = 'groups';
+  var r = round(), h = '<div class="bar">Round ' + esc(r.no) + ' · Choose group</div>';
+  r.groups.forEach(function (g) {
+    h += '<button class="btn" data-g="' + esc(g.group) + '">' + (g.teeTime ? '<b>' + esc(g.teeTime) + '</b> · ' : '') + 'Group ' + esc(g.group) +
+      '<small>' + g.players.map(function (p) { return esc(p.first + ' ' + p.surname); }).join(', ') + '</small></button>';
+  });
+  if (!r.groups.length) h += '<div class="msg">No draw for this round yet.</div>';
+  h += '<button class="btn ghost" id="back">‹ Back to rounds</button>';
+  view(h);
+  bind('[data-g]', function (b) {
+    S.g = b.getAttribute('data-g'); store('g', S.g);
+    if (S.fix) { S.who = 'Organiser'; openGroup(); } else showWho();
+  });
+  el('back').onclick = showRounds;
+}
+
+function showWho() {
+  S.screen = 'who';
+  var g = grp(), h = '<div class="bar">Who is scoring?</div><div class="grid2">';
+  g.players.forEach(function (p) { h += '<button class="btn" data-w="' + esc(p.first + ' ' + p.surname) + '">' + nameHtml(p) + '</button>'; });
+  h += '</div><button class="btn ghost" id="back">‹ Back to groups</button>';
+  view(h);
+  bind('[data-w]', function (b) { S.who = b.getAttribute('data-w'); store('who', S.who); if (S.pin) openGroup(); else showPin(); });
+  el('back').onclick = showGroups;
+}
+
+/* A PIN keypad: o = { title, msg, back, ok(pin) } */
+function pinPad(o) {
+  S.screen = 'pin'; pinEntry = '';
+  var h = '<div class="bar">' + esc(o.title) + '</div><div class="pinbox" id="dots"></div>' + (o.msg ? '<div class="warn">' + esc(o.msg) + '</div>' : '') + '<div class="pad pin">';
+  [1, 2, 3, 4, 5, 6, 7, 8, 9].forEach(function (n) { h += '<button class="key" data-k="' + n + '">' + n + '</button>'; });
+  h += '<button class="key" data-k="del">⌫</button><button class="key" data-k="0">0</button><button class="key go" data-k="ok">OK</button></div>' +
+    '<button class="btn ghost" id="back">‹ Back</button>';
+  view(h); drawDots();
+  bind('[data-k]', function (b) {
+    var k = b.getAttribute('data-k');
+    if (k === 'del') pinEntry = pinEntry.slice(0, -1);
+    else if (k === 'ok') { if (pinEntry) { el('dots').innerHTML = '<span class="msg" style="padding:0">Checking…</span>'; o.ok(pinEntry); } return; }
+    else if (pinEntry.length < 8) pinEntry += k;
+    drawDots();
+  });
+  el('back').onclick = o.back;
+}
+function drawDots() { var h = ''; for (var i = 0; i < Math.max(4, pinEntry.length); i++) h += '<i class="' + (i < pinEntry.length ? 'on' : '') + '"></i>'; el('dots').innerHTML = h; }
+function showPin(msg) { pinPad({ title: 'Enter trip PIN', msg: msg, back: showWho, ok: submitPin }); }
+function submitPin(p) {
+  call('apiCheckPin', p).then(function () { S.pin = p; store('pin', p); openGroup(); })
+    .catch(function (e) { showPin(niceErr(e)); });
+}
+
+function openGroup() {
+  S.screen = 'loading';
+  view('<div class="msg">Loading group…</div>');
+  call('apiGroup', S.r, S.g).then(function (res) {
+    store('grp_' + S.r + '_' + S.g, res);
+    useGroup(res); setErr('');
+    flush();
+  }).catch(function (e) {
+    var cached = load('grp_' + S.r + '_' + S.g, null);
+    if (cached && !errParts(e)) { useGroup(cached); setErr('Offline · scores will send later'); return; }
+    view('<div class="warn">' + esc(niceErr(e)) + '</div><button class="btn" id="retry">Try again</button><button class="btn ghost" id="back">‹ Back to groups</button>');
+    el('retry').onclick = openGroup; el('back').onclick = showGroups;
+  });
+}
+function useGroup(res) {
+  S.players = res.players; S.locked = res.locked;
+  S.hole = firstOpenHole(); S.act = firstOpenPlayer();
+  showScore();
+}
+
+function showScore(keep) {
+  S.screen = 'score';
+  var r = round(), c = r.course, h = S.hole, par = c.par[h - 1], si = c.si[h - 1];
+  var html = '<div class="bar"><span>R' + esc(r.no) + ' · ' + esc(c.name) + ' · Grp ' + esc(S.g) + '</span><button class="link" id="chg">Change</button></div>';
+  if (!c.siComplete) html += '<div class="warn">Stroke indexes for this course aren’t set yet, so points may be wrong. Gross scores still save.</div>';
+  if (S.locked) html += '<div class="warn">' + (S.fix ? 'This round is locked. As organiser you can still change scores; every change is logged.' : 'This round is locked. Ask the organiser to change scores.') + '</div>';
+  html += '<div class="hole"><button class="arrow" id="prev"' + (h === 1 ? ' disabled' : '') + '>‹</button>' +
+    '<div class="holeno"><b>HOLE ' + h + '</b><span>Par ' + par + (si ? ' · SI ' + si : '') + '</span>' +
+    ((r.ntp || []).indexOf(h) >= 0 ? '<span class="ntptag">Nearest the pin</span>' : '') + '</div>' +
+    '<button class="arrow" id="next"' + (h === 18 ? ' disabled' : '') + '>›</button></div><div class="strip" id="strip">';
+  for (var i = 1; i <= 18; i++) html += '<button class="chip' + (holeDone(i) ? ' done' : '') + (i === h ? ' cur' : '') + ((r.ntp || []).indexOf(i) >= 0 ? ' np' : '') + '" data-h="' + i + '">' + i + '</button>';
+  html += '</div>';
+  S.players.forEach(function (p, idx) {
+    var g = grossOf(p, h), sh = shots(p.hcp, si), t = totals(p);
+    var meta = [p.missingHcp ? '<span class="bad">No handicap</span>' : 'HC ' + esc(p.hcp)];
+    if (sh > 0) meta.push('<span class="shots">' + sh + (sh === 1 ? ' shot' : ' shots') + '</span>');
+    if (sh < 0) meta.push('<span class="shots">gives ' + (-sh) + '</span>');
+    meta.push(t.pts + ' pts' + (t.thru ? ' thru ' + t.thru : ''));
+    html += '<button class="prow' + (idx === S.act ? ' act' : '') + '" data-p="' + idx + '">' +
+      '<span class="name"><span class="f">' + esc(p.first) + '</span><span class="s">' + esc(p.surname) + '</span><span class="meta">' + meta.join(' · ') + '</span></span>' +
+      '<span class="gross' + (g === '' ? ' empty' : '') + '">' + (g === '' ? '–' : esc(g)) + '</span>' +
+      '<span class="pts">' + (g === '' ? '' : pts(par, sh, g)) + '<small>pts</small></span></button>';
+  });
+  var off = S.locked && !S.fix ? ' disabled' : '';
+  html += '<div class="pad">';
+  [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].forEach(function (n) { html += '<button class="key' + (n === par ? ' par' : '') + '" data-k="' + n + '"' + off + '>' + n + '</button>'; });
+  html += '<button class="key" data-k="P"' + off + '>P</button><button class="key wide" data-k="clr"' + off + '>Clear</button>' +
+    '<button class="key wide go" id="nexth">' + (h < 18 ? 'Next hole ›' : 'Finish') + '</button></div>' +
+    (S.fix ? '<div class="who">Organiser fix · every change is logged · <button class="link" id="orgback">done</button></div>'
+      : '<div class="who">Scoring as ' + esc(S.who) + ' · <button class="link" id="chgwho">change</button> · P = picked up</div>');
+  view(html, keep);
+  var cur = document.querySelector('.chip.cur'); if (cur) el('strip').scrollLeft = cur.offsetLeft - 120;
+  bind('[data-p]', function (b) { S.act = Number(b.getAttribute('data-p')); showScore(true); });
+  bind('[data-k]', function (b) { key(b.getAttribute('data-k')); });
+  bind('[data-h]', function (b) { goHole(Number(b.getAttribute('data-h'))); });
+  el('prev').onclick = function () { goHole(S.hole - 1); };
+  el('next').onclick = function () { goHole(S.hole + 1); };
+  el('nexth').onclick = function () { if (S.hole < 18) goHole(S.hole + 1); else showSummary(); };
+  el('chg').onclick = showGroups;
+  if (el('chgwho')) el('chgwho').onclick = showWho;
+  if (el('orgback')) el('orgback').onclick = function () { setMode('org'); };
+}
+
+function goHole(h) { if (h < 1 || h > 18) return; S.hole = h; S.act = firstOpenPlayer(); showScore(); }
+
+function key(k) {
+  if (S.locked && !S.fix) return;
+  var p = S.players[S.act]; if (!p) return;
+  var v = k === 'clr' ? '' : (k === 'P' ? 'P' : Number(k));
+  Q[qkey(p.id, S.hole)] = { roundId: S.r, group: S.g, playerId: p.id, hole: S.hole, gross: v };
+  store('queue', Q);
+  if (v !== '') S.act = nextOpenPlayer(S.act);
+  showScore(true); setStatus(); scheduleFlush();
+}
+
+function showSummary() {
+  S.screen = 'summary';
+  var h = '<div class="bar">Round ' + esc(round().no) + ' · Group ' + esc(S.g) + ' totals</div>';
+  S.players.forEach(function (p) { var t = totals(p); h += '<div class="sum">' + nameHtml(p) + '<span class="c">thru ' + t.thru + '</span><b>' + t.pts + '</b></div>'; });
+  h += '<button class="btn" id="back">‹ Back to the card</button><button class="btn ghost" id="groups">Choose another group</button>';
+  view(h);
+  el('back').onclick = function () { showScore(); };
+  el('groups').onclick = showGroups;
+}
+
+/* ---------- saving: every tap is queued on the phone, then sent ---------- */
+function scheduleFlush() { clearTimeout(flushTimer); flushTimer = setTimeout(flush, 1200); }
+function flush() {
+  var pin = S.fix ? ORG.pin : S.pin;
+  if (sending || !pin) return;
+  var keys = Object.keys(Q);
+  if (!keys.length) { setStatus(); return; }
+  var first = Q[keys[0]];
+  var batch = keys.filter(function (k) { return Q[k].roundId === first.roundId && Q[k].group === first.group; });
+  var sent = {}, entries = batch.map(function (k) { sent[k] = Q[k].gross; return { playerId: Q[k].playerId, hole: Q[k].hole, gross: Q[k].gross }; });
+  sending = true; setStatus();
+  call('apiSave', pin, first.roundId, first.group, S.who, entries).then(function (res) {
+    sending = false; errText = '';
+    batch.forEach(function (k) { if (Q[k] && Q[k].gross === sent[k]) delete Q[k]; });
+    store('queue', Q);
+    if (first.roundId === S.r && first.group === S.g) {
+      store('grp_' + S.r + '_' + S.g, res);
+      S.players = res.players; S.locked = res.locked;
+      if (S.screen === 'score') showScore(true);
+    }
+    lastOk = true; setStatus();
+    if (Object.keys(Q).length) flush();
+  }).catch(function (e) {
+    sending = false;
+    var p = errParts(e);
+    if (p && (p.code === 'PIN' || p.code === 'NOPIN')) {
+      if (S.fix) { ORG.pin = null; store('orgpin', null); showOrgPin(p.msg); return; }
+      S.pin = null; store('pin', null); showPin(p.msg); setStatus(); return;
+    }
+    if (p && p.code !== 'LOCKED') {
+      batch.forEach(function (k) { delete Q[k]; }); store('queue', Q);
+      setErr(p.msg); if (S.screen === 'score') openGroup(); return;
+    }
+    setErr(p ? p.msg : ''); setStatus();
+    clearTimeout(retryTimer); retryTimer = setTimeout(flush, 10000);
+  });
+}
+window.addEventListener('online', function () { setErr(''); flush(); });
+setInterval(function () { if (Object.keys(Q).length && !sending) flush(); }, 30000);
+
+/* ---------- leaderboard (anyone can view, no PIN) ---------- */
+var LB = { data: null, tab: null, timer: null, at: null, failed: false, hist: null, htrip: null, htab: 'combined' };
+
+function drawModes() {
+  el('modes').innerHTML = '<button class="mode' + (S.mode === 'board' ? ' on' : '') + '" id="mBoard">Leaderboard</button>' +
+    '<button class="mode' + (S.mode === 'score' ? ' on' : '') + '" id="mScore">Enter scores</button>';
+  el('mBoard').onclick = function () { setMode('board'); };
+  el('mScore').onclick = function () { setMode('score'); };
+}
+function setMode(m) {
+  S.fix = false; S.mode = m; store('mode', m); drawModes();
+  if (m === 'board') return showBoard();
+  clearInterval(LB.timer);
+  if (m === 'org') return showOrg();
+  S.who = load('who', null);
+  if (S.data) route(); else start();
+}
+
+function showBoard() {
+  S.screen = 'board';
+  if (!LB.data) LB.data = load('lb', null);
+  if (LB.data) renderBoard(); else view('<div class="msg">Loading leaderboard…</div>');
+  loadBoard();
+  clearInterval(LB.timer);
+  LB.timer = setInterval(function () { if (S.screen === 'board' && !document.hidden) loadBoard(); }, 45000);
+}
+function loadBoard() {
+  call('apiLeaderboards').then(function (d) {
+    LB.data = d; LB.at = new Date(); LB.failed = false; store('lb', d);
+    if (S.screen === 'board') renderBoard(true);
+  }).catch(function (e) {
+    LB.failed = true;
+    if (S.screen !== 'board') return;
+    if (LB.data) { renderBoard(true); return; }
+    view('<div class="warn">' + esc(niceErr(e)) + '</div><button class="btn" id="retry">Try again</button>');
+    el('retry').onclick = loadBoard;
+  });
+}
+function hhmm(d) { return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
+function posCell(e, played) {
+  if (!played) return '<span class="pos">–</span>';
+  return '<span class="pos' + (e.position <= 3 ? ' gold' : '') + '">' + (e.tied ? '=' : '') + e.position + '</span>';
+}
+function roundCols(n) { return 'grid-template-columns:30px 1fr ' + new Array(n + 1).join('30px ') + '40px;'; }
+
+function renderBoard(keep) {
+  var d = LB.data;
+  var tabs = d.rounds.map(function (r) { return { id: r.roundId, label: 'Round ' + r.no }; });
+  var gm = d.game || { pairs: true, ntp: true };
+  if (d.rounds.length > 1) tabs.push({ id: 'combined', label: 'Combined' });
+  if (gm.pairs) tabs.push({ id: 'pairs', label: 'Dormie pairs' });
+  tabs.push({ id: 'draw', label: 'Draw' }, { id: 'history', label: 'History' });
+  if (!LB.tab || !tabs.some(function (t) { return t.id === LB.tab; })) {
+    var live = d.rounds.filter(function (r) { return r.entries.some(function (e) { return e.thru > 0; }); });
+    LB.tab = live.length ? live[live.length - 1].roundId : (d.rounds[0] ? d.rounds[0].roundId : 'history');
+  }
+  var h = '<div class="tabs" id="tabs">' + tabs.map(function (t) {
+    return '<button class="tab' + (t.id === LB.tab ? ' on' : '') + '" data-t="' + esc(t.id) + '">' + esc(t.label) + '</button>';
+  }).join('') + '</div>';
+  if (LB.tab === 'combined') h += boardCombined(d);
+  else if (LB.tab === 'pairs') h += boardPairs(d);
+  else if (LB.tab === 'draw') h += boardDraw(d);
+  else if (LB.tab === 'history') h += boardHistory();
+  else h += boardRound(d.rounds.filter(function (r) { return r.roundId === LB.tab; })[0]);
+  h += '<div class="upd">' + (LB.failed ? 'No signal · last updated ' : 'Updated ') + (LB.at ? hhmm(LB.at) : 'earlier') +
+    ' · <button class="link" id="refresh">Refresh</button></div>' +
+    '<div class="foot"><button class="link" id="orgLink" style="color:var(--grey)">Organiser</button></div>';
+  view(h, keep);
+  el('orgLink').onclick = function () { setMode('org'); };
+  bind('[data-t]', function (b) {
+    LB.tab = b.getAttribute('data-t'); store('lbtab', LB.tab);
+    if (LB.tab === 'history') { LB.hist = null; LB.htrip = null; }
+    renderBoard();
+  });
+  bind('[data-hid]', function (b) { openHistTrip(b.getAttribute('data-hid')); });
+  bind('[data-ht]', function (b) { LB.htab = b.getAttribute('data-ht'); renderBoard(); });
+  if (el('hBack')) el('hBack').onclick = function () { LB.htrip = null; renderBoard(); };
+  el('refresh').onclick = function () { el('refresh').textContent = 'Refreshing…'; loadBoard(); };
+  var on = document.querySelector('.tab.on'); if (on) el('tabs').scrollLeft = on.offsetLeft - 40;
+}
+
+/* ----- trip history (past trips' final tables) ----- */
+function loadHistory() {
+  call('apiHistory').then(function (d) { LB.hist = d; if (S.screen === 'board' && LB.tab === 'history') renderBoard(true); })
+    .catch(function (e) { LB.hist = { error: niceErr(e) }; if (S.screen === 'board' && LB.tab === 'history') renderBoard(true); });
+}
+function openHistTrip(id) {
+  LB.htrip = { loading: true }; renderBoard();
+  call('apiHistoryTrip', id).then(function (t) {
+    LB.htrip = t; LB.htab = 'combined';
+    if (S.screen === 'board' && LB.tab === 'history') renderBoard();
+  }).catch(function (e) { LB.htrip = null; LB.hist = { error: niceErr(e) }; renderBoard(); });
+}
+function boardHistory() {
+  var t = LB.htrip, h;
+  if (t && t.loading) return '<div class="msg">Loading trip…</div>';
+  if (t) {
+    var tabs = (t.rounds.length > 1 ? [{ id: 'combined', label: 'Combined' }] : [])
+      .concat(t.pairs && t.pairs.length ? [{ id: 'pairs', label: 'Dormie pairs' }] : [])
+      .concat(t.rounds.map(function (r) { return { id: 'r' + r.no, label: 'Round ' + r.no }; }));
+    if (!tabs.some(function (x) { return x.id === LB.htab; }) && tabs.length) LB.htab = tabs[0].id;
+    h = '<div class="bar"><span>' + esc(t.name) + '</span><button class="link" id="hBack">All games</button></div>' +
+      '<div class="note">' + esc([t.dates, t.courses].filter(Boolean).join(' · ')) + ' · Final results</div><div class="tabs">' +
+      tabs.map(function (x) { return '<button class="tab' + (x.id === LB.htab ? ' on' : '') + '" data-ht="' + esc(x.id) + '">' + esc(x.label) + '</button>'; }).join('') + '</div>';
+    var d = { rounds: t.rounds, combined: t.combined, pairs: t.pairs };
+    if (LB.htab === 'pairs') return h + boardPairs(d);
+    var r = t.rounds.filter(function (x) { return 'r' + x.no === LB.htab; })[0];
+    return h + (r ? boardRound(r) : boardCombined(d));
+  }
+  if (!LB.hist) { loadHistory(); return '<div class="msg">Loading trip history…</div>'; }
+  if (LB.hist.error) return '<div class="warn">' + esc(LB.hist.error) + '</div>';
+  h = '<div class="bar">History</div>';
+  if (!LB.hist.length) return h + '<div class="msg">No past games yet. A game appears here once the organiser archives it.</div>';
+  LB.hist.forEach(function (x) {
+    h += '<button class="btn" data-hid="' + esc(x.id) + '">' + esc(x.name) +
+      '<small>' + esc([x.dates, x.courses].filter(Boolean).join(' · ')) + '</small>' +
+      '<small>Winner: ' + esc(x.champion || '–') + (x.pairs ? ' · Pairs: ' + esc(x.pairs) : '') + '</small></button>';
+  });
+  return h;
+}
+
+function boardRound(r) {
+  var c = 'grid-template-columns:30px 1fr 34px 26px 26px 26px 38px;';
+  var h = '<div class="bar">Round ' + esc(r.no) + ' · ' + esc(r.course) + '</div>' +
+    '<div class="note">' + esc(r.date) + (r.locked ? ' · Final' : '') + ' · Ties go to back 9, then 6, then 3</div>' + ntpBox(r) + '<div class="lb">' +
+    '<div class="lrow head" style="' + c + '"><span></span><span>Player</span><span class="n">Thru</span><span class="n">B9</span><span class="n">B6</span><span class="n">B3</span><span class="n">Pts</span></div>';
+  var rows = r.entries.filter(function (e) { return e.thru > 0; }).concat(r.entries.filter(function (e) { return !(e.thru > 0); }));
+  rows.forEach(function (e) {
+    var played = e.thru > 0;
+    h += '<div class="lrow" style="' + c + '">' + posCell(e, played) +
+      '<span class="name"><span class="f">' + esc(e.first) + ' · ' + (e.missingHcp ? 'no HC' : 'HC ' + esc(e.hcp)) + '</span><span class="s">' + esc(e.surname) + '</span></span>' +
+      '<span class="n">' + (e.thru === 18 ? 'F' : (played ? e.thru : '–')) + '</span>' +
+      '<span class="n">' + (played ? e.back9 : '') + '</span><span class="n">' + (played ? e.back6 : '') + '</span><span class="n">' + (played ? e.back3 : '') + '</span>' +
+      '<span class="tot">' + (played ? e.total : '') + '</span></div>';
+  });
+  return h + '</div>';
+}
+
+function ntpBox(r) {
+  if (!r.ntp || !r.ntp.length) return '';
+  var h = '<div class="ntpbox"><div class="tt">Nearest the pins</div>';
+  r.ntp.forEach(function (n) {
+    h += '<div class="nrow"><span class="nh">Hole ' + esc(n.hole) + (n.par ? '<small>Par ' + esc(n.par) + '</small>' : '') + '</span>' +
+      (n.winner ? '<span>' + nameHtml(n.winner) + (n.distance ? '<span class="nt" style="font-size:12px">' + esc(n.distance) + '</span>' : '') + '</span>'
+        : '<span class="nt">' + (n.status === 'none' ? 'No winner' : 'To be decided') + '</span>') + '</div>';
+  });
+  return h + '</div>';
+}
+
+function boardCombined(d) {
+  var c = roundCols(d.rounds.length);
+  var h = '<div class="bar">Combined · all rounds</div><div class="note">Ties go to the final round’s back 9, then 6, then 3</div><div class="lb">' +
+    '<div class="lrow head" style="' + c + '"><span></span><span>Player</span>' +
+    d.rounds.map(function (r) { return '<span class="n">R' + esc(r.no) + '</span>'; }).join('') + '<span class="n">Pts</span></div>';
+  if (!d.combined.length) return h + '</div><div class="msg">No scores yet.</div>';
+  d.combined.forEach(function (e) {
+    h += '<div class="lrow" style="' + c + '">' + posCell(e, true) +
+      '<span class="name"><span class="f">' + esc(e.first) + '</span><span class="s">' + esc(e.surname) + '</span></span>' +
+      e.rounds.map(function (x) { return '<span class="n">' + (x ? x.total + (x.thru < 18 ? '*' : '') : '–') + '</span>'; }).join('') +
+      '<span class="tot">' + e.total + '</span></div>';
+  });
+  return h + '</div><div class="note">* round still in progress</div>';
+}
+
+function boardPairs(d) {
+  var c = roundCols(d.rounds.length);
+  var played = d.pairs.some(function (p) { return p.rounds.some(Boolean); });
+  var h = '<div class="bar">Dormie pairs</div><div class="note">Both partners’ points added together</div><div class="lb">' +
+    '<div class="lrow head" style="' + c + '"><span></span><span>Pair</span>' +
+    d.rounds.map(function (r) { return '<span class="n">R' + esc(r.no) + '</span>'; }).join('') + '<span class="n">Pts</span></div>';
+  d.pairs.forEach(function (p) {
+    var a = p.players[0] || { first: '', surname: '' }, b = p.players[1] || { first: '', surname: '' };
+    h += '<div class="lrow" style="' + c + '">' + posCell(p, played) +
+      '<span class="name"><span class="f">' + esc(a.first + ' & ' + b.first) + '</span><span class="s pair">' + esc(a.surname + ' & ' + b.surname) + '</span></span>' +
+      p.rounds.map(function (x) { return '<span class="n">' + (x ? x.total : '–') + '</span>'; }).join('') +
+      '<span class="tot">' + (played ? p.total : '') + '</span></div>';
+  });
+  return h + '</div>';
+}
+
+function boardDraw(d) {
+  var h = '';
+  d.rounds.forEach(function (r) {
+    var groups = d.draw.filter(function (g) { return g.roundId === r.roundId; });
+    if (!groups.length) return;
+    h += '<div class="bar">Round ' + esc(r.no) + ' · ' + esc(r.course) + '</div><div class="note">' + esc(r.date) + '</div>';
+    groups.forEach(function (g) {
+      h += '<div class="dgroup"><div class="tt">' + (g.teeTime ? esc(g.teeTime) + ' · ' : '') + 'Group ' + esc(g.group) + '</div><div class="pl">' +
+        g.players.map(function (p) { return nameHtml(p); }).join('') + '</div></div>';
+    });
+  });
+  return h || '<div class="msg">No draw yet.</div>';
+}
+
+/* ---------- organiser (separate PIN) ---------- */
+var ORG = { pin: load('orgpin', null), table: null, edit: null, delArm: false };
+
+function orgCall(fn) { return call.apply(null, [fn, ORG.pin].concat(Array.prototype.slice.call(arguments, 1))); }
+function orgErr(e) {
+  var p = errParts(e);
+  if (p && (p.code === 'ORGPIN' || p.code === 'NOORG' || p.code === 'PIN')) { ORG.pin = null; store('orgpin', null); return showOrgPin(p.msg); }
+  var m = el('orgmsg');
+  if (m) { m.innerHTML = '<div class="warn">' + esc(niceErr(e)) + '</div>'; window.scrollTo(0, 0); return; }
+  view('<div class="warn">' + esc(niceErr(e)) + '</div><button class="btn" id="oBack">‹ Organiser</button>');
+  el('oBack').onclick = showOrg;
+}
+function showOrgPin(msg) {
+  pinPad({ title: 'Organiser PIN', msg: msg, back: function () { setMode('board'); }, ok: function (p) {
+    call('apiOrgCheck', p).then(function () { ORG.pin = p; store('orgpin', p); showOrg(); })
+      .catch(function (e) { showOrgPin(niceErr(e)); });
+  } });
+}
+
+function showOrg() {
+  S.fix = false; S.mode = 'org'; drawModes();
+  if (!ORG.pin) return showOrgPin();
+  S.screen = 'org';
+  view('<div class="msg">Loading…</div>');
+  orgCall('apiOrgOverview').then(renderOrgHome).catch(orgErr);
+}
+
+function renderOrgHome(o) {
+  S.screen = 'org';
+  var h = '<div class="bar">Organiser</div><div id="orgmsg"></div>' +
+    '<button class="btn" id="oFix">Fix scores<small>Change any score, even in a locked round</small></button>' +
+    '<button class="btn" id="oLog">Change log &amp; undo<small>Every change, with who and when</small></button>' +
+    '<div class="bar">Rounds</div>';
+  o.rounds.forEach(function (r) {
+    h += '<div class="orow"><span>Round ' + esc(r.no) + ' · ' + esc(r.course) + '<small>' + (r.locked ? 'Locked · players can’t change scores' : 'Open for scoring') + '</small></span>' +
+      '<button class="sbtn" data-lock="' + esc(r.id) + '" data-to="' + (r.locked ? '0' : '1') + '">' + (r.locked ? 'Unlock' : 'Lock') + '</button></div>';
+  });
+  var gm = o.game || { pairs: true, ntp: true };
+  if (gm.ntp) h += '<div class="bar">Nearest the pins</div>';
+  if (gm.ntp) o.rounds.forEach(function (r) {
+    var n = r.ntp || { holes: [], decided: 0 };
+    h += '<button class="btn compact" data-ntp="' + esc(r.id) + '">Round ' + esc(r.no) + ' · ' + esc(r.course) + '<small>' +
+      (n.holes.length ? 'Holes ' + n.holes.join(', ') + ' · ' + n.decided + ' of ' + n.holes.length + ' decided' : 'No holes chosen yet') + '</small></button>';
+  });
+  h += '<div class="bar">Set up</div>' +
+    '<button class="btn" id="oGame">Game setup<small>' + esc((gm.name ? gm.name + ' · ' : '') + (gm.game || 'Stableford') +
+      (gm.pairs ? ' · Dormie pairs' : '') + (gm.ntp ? ' · Nearest the pin' : '')) + '</small></button>' +
+    '<button class="btn" id="oSetup">Rounds &amp; courses<small>' + o.counts.rounds + (o.counts.rounds === 1 ? ' round' : ' rounds') + ' · add courses by photo, web search or typing</small></button><div class="grid2">';
+  [['Players', o.counts.players + ' players']].concat(gm.pairs ? [['Dormie pairs', o.counts.pairs + ' pairs']] : [])
+   .concat([['Draw', o.counts.draw + ' groups'], ['Round handicaps', 'Used per round']]).forEach(function (t) {
+    h += '<button class="btn" data-tab="' + esc(t[0]) + '">' + esc(t[0]) + '<small>' + esc(t[1]) + '</small></button>';
+  });
+  h += '</div><div class="bar">Checks</div>';
+  var ok = o.problems.length === 1 && o.problems[0] === 'All good';
+  h += ok ? '<div class="note okline">✓ Everything checks out</div>'
+    : '<div class="probs">' + o.problems.map(function (p) { return '<div>• ' + esc(p) + '</div>'; }).join('') + '</div>';
+  h += '<div class="bar">Finish</div>' +
+    '<button class="btn" id="oArch">Archive and start a new game<small>Saves a results copy, then clears this game’s scores, rounds, draw and pairs</small></button>' +
+    '<button class="btn" id="oHist">History<small>Past games everyone sees on the leaderboard’s History tab</small></button>' +
+    '<button class="btn ghost" id="oOut">Sign out of organiser on this phone</button>';
+  view(h);
+  el('oFix').onclick = startFix;
+  el('oSetup').onclick = function () { ORG.cs = null; showSetup(); };
+  el('oGame').onclick = function () { showGame(); };
+  el('oArch').onclick = showArchive;
+  el('oHist').onclick = showOrgHistory;
+  bind('[data-ntp]', function (b) { showNtp(b.getAttribute('data-ntp')); });
+  el('oLog').onclick = showLog;
+  el('oOut').onclick = function () { ORG.pin = null; store('orgpin', null); setMode('board'); };
+  bind('[data-lock]', function (b) {
+    b.textContent = '…';
+    orgCall('apiOrgSetLock', b.getAttribute('data-lock'), b.getAttribute('data-to') === '1').then(renderOrgHome).catch(orgErr);
+  });
+  bind('[data-tab]', function (b) { var t = b.getAttribute('data-tab'); if (t === 'Dormie pairs') showPairs(); else if (t === 'Draw') showDraw(); else openTable(t); });
+}
+
+function startFix() {
+  S.screen = 'loading'; view('<div class="msg">Loading…</div>');
+  call('apiInit').then(function (d) {
+    S.data = d; store('init', d);
+    S.fix = true; S.mode = 'score'; drawModes(); S.fix = true;
+    showRounds();
+  }).catch(orgErr);
+}
+
+function showLog() {
+  S.screen = 'org'; view('<div class="msg">Loading change log…</div>');
+  orgCall('apiOrgLog', 80).then(renderLog).catch(orgErr);
+}
+function renderLog(rows) {
+  var h = '<div class="bar"><span>Change log</span><button class="link" id="oBack">Back</button></div><div id="orgmsg"></div>' +
+    '<div class="note">Newest first. Undo puts a score back to what it was before that change.</div>';
+  if (!rows.length) h += '<div class="msg">No changes yet.</div>';
+  rows.forEach(function (r) {
+    var what = r.hole ? esc(r.player) + ' · ' + esc(r.round) + ' hole ' + esc(r.hole) + ' · ' + esc(r.old || '–') + ' → ' + esc(r.now || '–')
+      : esc(r.action) + (r.round ? ' · ' + esc(r.round) : '');
+    h += '<div class="orow"><span>' + what + '<small>' + esc(r.at) + ' · ' + esc(r.who) + (r.hole ? ' · ' + esc(r.action) : (r.now ? ' · ' + esc(r.now) : '')) +
+      (r.undone ? ' · ' + esc(r.undone) : '') + '</small></span>' +
+      (r.canUndo ? '<button class="sbtn" data-undo="' + esc(r.id) + '">Undo</button>' : '') + '</div>';
+  });
+  view(h);
+  el('oBack').onclick = showOrg;
+  bind('[data-undo]', function (b) {
+    if (b.getAttribute('data-arm') !== '1') { b.setAttribute('data-arm', '1'); b.textContent = 'Sure?'; return; }
+    b.textContent = '…';
+    orgCall('apiOrgUndo', b.getAttribute('data-undo')).then(renderLog).catch(orgErr);
+  });
+}
+
+/* ----- setup tables ----- */
+function openTable(tab) {
+  S.screen = 'org'; view('<div class="msg">Loading ' + esc(tab) + '…</div>');
+  orgCall('apiOrgTable', tab).then(renderTable).catch(orgErr);
+}
+function refName(list, id) { var x = list.filter(function (i) { return String(i.id) === String(id); })[0]; return x ? x.name : String(id); }
+function fieldType(tab, hdr, j) {
+  if (j === 0 && tab !== 'Draw' && tab !== 'Round handicaps') return 'text';
+  if (/^Player \d$/.test(hdr) || hdr === 'PlayerID') return 'player';
+  if (hdr === 'CourseID') return 'course';
+  if (hdr === 'RoundID') return 'round';
+  if (hdr === 'Status') return ['Open', 'Locked'];
+  if (hdr === 'Index source') return ['', 'England Golf', 'Self-entered', 'Organiser'];
+  return 'text';
+}
+function numericHdr(h) { return /^(Handicap index|Slope|Course rating|Round no|Allowance %|Group|Index used|Course handicap|Playing handicap)$/.test(h); }
+function rowLabel(t, v) {
+  function g(n) { var j = t.headers.indexOf(n); return j < 0 ? '' : String(v[j]); }
+  function pn(id) { return refName(t.players, id); }
+  switch (t.tab) {
+    case 'Players': return [g('First name') + ' ' + g('Surname'), g('PlayerID') + ' · index ' + (g('Handicap index') === '' ? 'none yet' : g('Handicap index')) + (g('Index source') ? ' · ' + g('Index source') : '')];
+    case 'Dormie pairs': return [g('Pair name') || g('PairID'), g('PairID') + ' · ' + pn(g('Player 1')) + ' & ' + pn(g('Player 2'))];
+    case 'Courses': return [g('Course') + ' (' + g('Tees') + ')', g('CourseID') + ' · slope ' + g('Slope') + ' · CR ' + g('Course rating')];
+    case 'Rounds': return ['Round ' + g('Round no') + ' · ' + refName(t.courses, g('CourseID')), g('RoundID') + ' · ' + g('Date') + ' · ' + (g('Status') || 'Open') + ' · ' + (g('Allowance %') || '100') + '%'];
+    case 'Draw': return [refName(t.rounds, g('RoundID')) + ' · Group ' + g('Group') + ' · ' + g('Tee time'),
+      [1, 2, 3, 4].map(function (i) { return g('Player ' + i); }).filter(Boolean).map(pn).join(', ')];
+    default: return [pn(g('PlayerID')) + ' · ' + refName(t.rounds, g('RoundID')), 'Index ' + g('Index used') + ' · playing handicap ' + g('Playing handicap')];
+  }
+}
+function renderTable(t) {
+  ORG.table = t; S.screen = 'org';
+  var h = '<div class="bar"><span>' + esc(t.tab) + ' · ' + t.rows.length + '</span><button class="link" id="oBack">Back</button></div><div id="orgmsg"></div>';
+  if (t.tab === 'Round handicaps') h += '<div class="note">Saved when a player first scores in a round, so later index changes don’t alter it. Delete a row to make that round use the player’s current index.</div>';
+  if (t.tab !== 'Round handicaps') h += '<button class="btn center" id="oAdd">+ Add ' + (t.tab === 'Dormie pairs' ? 'a pair' : t.tab === 'Draw' ? 'a group' : t.tab === 'Players' ? 'a player' : t.tab === 'Courses' ? 'a course' : 'a round') + '</button>';
+  t.rows.forEach(function (r, i) { var l = rowLabel(t, r.values); h += '<button class="btn compact" data-row="' + i + '">' + esc(l[0]) + '<small>' + esc(l[1]) + '</small></button>'; });
+  view(h);
+  el('oBack').onclick = showOrg;
+  if (el('oAdd')) el('oAdd').onclick = function () { editRow(null); };
+  bind('[data-row]', function (b) { editRow(Number(b.getAttribute('data-row'))); });
+}
+function editRow(i) {
+  var t = ORG.table, r = i === null ? null : t.rows[i], v = r ? r.values.slice() : t.headers.map(function () { return ''; });
+  if (!r && t.tab === 'Rounds') { v[t.headers.indexOf('Status')] = 'Open'; v[t.headers.indexOf('Allowance %')] = 100; }
+  ORG.edit = { i: i, row: r ? r.row : null, key: r ? String(r.values[0]) + '|' + String(r.values[1]) : '' };
+  ORG.delArm = false;
+  var h = '<div class="bar"><span>' + (r ? 'Edit · ' : 'Add · ') + esc(t.tab) + '</span><button class="link" id="oCancel">Cancel</button></div><div id="orgmsg"></div><div class="form">';
+  t.headers.forEach(function (hd, j) {
+    if (/^(P|SI)\d+$/.test(hd)) return;
+    if (hd === 'Index updated' || hd === 'Set at') { h += '<div class="fld"><label>' + esc(hd) + '</label><div class="ro">' + esc(v[j] || '–') + '</div></div>'; return; }
+    var ft = fieldType(t.tab, hd, j);
+    h += '<div class="fld"><label for="f' + j + '">' + esc(hd) + '</label>';
+    if (ft === 'text') {
+      h += '<input id="f' + j + '" data-j="' + j + '" value="' + esc(v[j]) + '"' + (numericHdr(hd) ? ' inputmode="decimal"' : '') + '>';
+    } else {
+      var opts = Array.isArray(ft) ? ft.map(function (o) { return { id: o, name: o || '(none)' }; })
+        : [{ id: '', name: '(none)' }].concat(ft === 'player' ? t.players : ft === 'course' ? t.courses : t.rounds);
+      h += '<select id="f' + j + '" data-j="' + j + '">' + opts.map(function (o) {
+        return '<option value="' + esc(o.id) + '"' + (String(o.id) === String(v[j]) ? ' selected' : '') + '>' + esc(o.name) + '</option>';
+      }).join('') + '</select>';
+    }
+    h += '</div>';
+  });
+  if (t.tab === 'Courses') {
+    ['P', 'SI'].forEach(function (pre) {
+      h += '<div class="fld"><label>' + (pre === 'P' ? 'Par' : 'Stroke index') + ' by hole</label><div class="holes">';
+      for (var k = 1; k <= 18; k++) { var j = t.headers.indexOf(pre + k); h += '<div><span>' + k + '</span><input data-j="' + j + '" inputmode="numeric" value="' + esc(v[j]) + '"></div>'; }
+      h += '</div></div>';
+    });
+  }
+  h += '</div><button class="btn primary" id="oSave">Save</button>' + (r ? '<button class="btn ghost danger" id="oDel">Delete this ' + (t.tab === 'Draw' ? 'group' : 'row') + '</button>' : '');
+  view(h);
+  el('oCancel').onclick = function () { renderTable(ORG.table); };
+  el('oSave').onclick = saveRow;
+  if (r) el('oDel').onclick = function () {
+    var b = el('oDel');
+    if (!ORG.delArm) { ORG.delArm = true; b.textContent = 'Tap again to delete'; return; }
+    b.textContent = 'Deleting…';
+    orgCall('apiOrgDeleteRow', t.tab, ORG.edit.row, ORG.edit.key).then(afterSetup).catch(function (e) { ORG.delArm = false; b.textContent = 'Delete'; orgErr(e); });
+  };
+}
+function saveRow() {
+  var t = ORG.table, src = ORG.edit.i === null ? null : t.rows[ORG.edit.i].values;
+  var vals = t.headers.map(function (hd, j) { return src ? src[j] : ''; });
+  Array.prototype.forEach.call(document.querySelectorAll('[data-j]'), function (f) { vals[Number(f.getAttribute('data-j'))] = f.value.trim(); });
+  el('oSave').textContent = 'Saving…';
+  orgCall('apiOrgSaveRow', t.tab, ORG.edit.row, ORG.edit.key, vals).then(afterSetup)
+    .catch(function (e) { el('oSave').textContent = 'Save'; orgErr(e); });
+}
+/* ----- nearest the pins ----- */
+function showNtp(roundId) {
+  S.screen = 'org'; view('<div class="msg">Loading…</div>');
+  orgCall('apiOrgNtp', roundId).then(renderNtp).catch(orgErr);
+}
+function renderNtp(d, saved) {
+  ORG.ntp = { data: d, holes: {} };
+  d.holes.forEach(function (n) { ORG.ntp.holes[n.hole] = { w: n.winner, d: n.distance || '' }; });
+  drawNtp(saved);
+}
+function readNtpWinners() {
+  Array.prototype.forEach.call(document.querySelectorAll('[data-nw]'), function (s) { var x = ORG.ntp.holes[Number(s.getAttribute('data-nw'))]; if (x) x.w = s.value; });
+  Array.prototype.forEach.call(document.querySelectorAll('[data-nd]'), function (s) { var x = ORG.ntp.holes[Number(s.getAttribute('data-nd'))]; if (x) x.d = s.value.trim(); });
+}
+function drawNtp(saved) {
+  var n = ORG.ntp, d = n.data;
+  var chosen = Object.keys(n.holes).map(Number).sort(function (a, b) { return a - b; });
+  var h = '<div class="bar"><span>Nearest the pins · Round ' + esc(d.no) + '</span><button class="link" id="oBack">Back</button></div>' +
+    '<div id="orgmsg">' + (saved ? '<div class="note okline">✓ Saved · showing on the Round ' + esc(d.no) + ' leaderboard</div>' : '') + '</div>' +
+    '<div class="note">' + esc(d.course) + '. Tap up to 4 holes (par 3s have a blue outline). ' + chosen.length + ' of 4 chosen.</div><div class="ntpgrid">';
+  for (var k = 1; k <= 18; k++) {
+    var par = d.par[k - 1];
+    h += '<button class="hchip' + (n.holes[k] !== undefined ? ' on' : '') + (par === 3 ? ' p3' : '') + '" data-nh="' + k + '">' + k + '<small>par ' + esc(par) + '</small></button>';
+  }
+  h += '</div><div class="form">';
+  chosen.forEach(function (k) {
+    var cur = n.holes[k].w || '';
+    var opts = [{ id: '', name: 'Not decided yet' }, { id: 'NONE', name: 'No winner' }].concat(d.players);
+    h += '<div class="fld"><label>Hole ' + k + ' · par ' + esc(d.par[k - 1]) + ' · winner</label><select data-nw="' + k + '">' +
+      opts.map(function (o) { return '<option value="' + esc(o.id) + '"' + (String(o.id) === String(cur) ? ' selected' : '') + '>' + esc(o.name) + '</option>'; }).join('') +
+      '</select><input data-nd="' + k + '" placeholder="Distance (optional), e.g. 4ft 2in" value="' + esc(n.holes[k].d) + '" style="margin-top:6px"></div>';
+  });
+  h += '</div><button class="btn primary" id="oSaveNtp">Save</button>';
+  view(h, true);
+  el('oBack').onclick = showOrg;
+  bind('[data-nh]', function (b) {
+    readNtpWinners();
+    var k = Number(b.getAttribute('data-nh'));
+    if (n.holes[k] !== undefined) delete n.holes[k];
+    else if (Object.keys(n.holes).length >= 4) { el('orgmsg').innerHTML = '<div class="warn">That’s 4 holes already. Tap one of them to remove it first.</div>'; return; }
+    else n.holes[k] = { w: '', d: '' };
+    drawNtp();
+  });
+  el('oSaveNtp').onclick = function () {
+    readNtpWinners();
+    var items = Object.keys(n.holes).map(function (k) { return { hole: Number(k), winner: n.holes[k].w, distance: n.holes[k].d }; });
+    el('oSaveNtp').textContent = 'Saving…';
+    orgCall('apiOrgSaveNtp', d.roundId, items).then(function (res) {
+      S.data = null; LB.data = null; store('init', null); store('lb', null);
+      renderNtp(res, true);
+    }).catch(function (e) { el('oSaveNtp').textContent = 'Save'; orgErr(e); });
+  };
+}
+
+/* ----- archive the trip and start a new one ----- */
+function showArchive() {
+  S.screen = 'org';
+  var def = 'Golf trip results ' + new Date().getFullYear();
+  var h = '<div class="bar"><span>Archive &amp; new trip</span><button class="link" id="oBack">Back</button></div><div id="orgmsg"></div>' +
+    '<div class="note" style="font-size:14px;line-height:1.5">This saves a new Google Sheet in your Drive with the final leaderboards, nearest the pins, every score and the change log.<br><br>' +
+    'Then it empties this trip’s scores, change log, round handicaps, nearest the pins, draw, rounds and Dormie pairs. Players and courses stay for next time. The link and PINs don’t change.</div>' +
+    '<div class="form"><div class="fld"><label for="aName">Name for the results copy</label><input id="aName" value="' + esc(def) + '"></div>' +
+    '<div class="fld"><label for="aOk">Type CLEAR to confirm</label><input id="aOk" autocapitalize="characters" autocomplete="off"></div></div>' +
+    '<button class="btn primary" id="oGo">Archive and start new trip</button>';
+  view(h);
+  el('oBack').onclick = showOrg;
+  el('oGo').onclick = function () {
+    var b = el('oGo');
+    if (el('aOk').value.trim().toUpperCase() !== 'CLEAR') { el('orgmsg').innerHTML = '<div class="warn">Type CLEAR in the box to confirm.</div>'; return; }
+    if (b.getAttribute('data-arm') !== '1') { b.setAttribute('data-arm', '1'); b.textContent = 'Tap again to archive and clear'; return; }
+    b.textContent = 'Archiving… this can take a minute'; b.disabled = true;
+    orgCall('apiOrgArchive', el('aName').value, el('aOk').value).then(function (res) {
+      S.data = null; LB.data = null; LB.hist = null; store('init', null); store('lb', null); Q = {}; store('queue', Q);
+      view('<div class="bar">Trip archived</div><div class="note okline" style="font-size:15px">✓ Results saved as “' + esc(res.name) + '” and added to the trip history. The sheet is clear for the next trip.</div>' +
+        '<a class="btn center" href="' + esc(res.url) + '" target="_blank" rel="noopener">Open the results copy</a><button class="btn ghost" id="oBack">‹ Back to organiser</button>');
+      el('oBack').onclick = showOrg;
+    }).catch(function (e) { b.disabled = false; b.removeAttribute('data-arm'); b.textContent = 'Archive and start new trip'; orgErr(e); });
+  };
+}
+
+/* ----- trip history (organiser) ----- */
+function showOrgHistory() {
+  S.screen = 'org'; view('<div class="msg">Loading trip history…</div>');
+  orgCall('apiOrgHistory').then(renderOrgHistory).catch(orgErr);
+}
+function renderOrgHistory(list, msg) {
+  var h = '<div class="bar"><span>Trip history</span><button class="link" id="oBack">Back</button></div>' +
+    '<div id="orgmsg">' + (msg ? '<div class="note okline">' + esc(msg) + '</div>' : '') + '</div>' +
+    '<div class="note">Archived trips are added automatically. Everyone can see their final tables on the leaderboard’s History tab; the results sheets stay private in your Drive.</div>';
+  if (!list.length) h += '<div class="msg">No trips in the history yet.</div>';
+  list.forEach(function (x) {
+    h += '<div class="orow"><span>' + esc(x.name) + '<small>' + esc([x.dates, 'Champion: ' + (x.champion || '–')].filter(Boolean).join(' · ')) + '</small>' +
+      (x.url ? '<small><a class="link" style="padding:0" href="' + esc(x.url) + '" target="_blank" rel="noopener">Open results sheet</a></small>' : '') +
+      '</span><button class="sbtn" data-hrm="' + esc(x.id) + '">Remove</button></div>';
+  });
+  h += '<div class="bar">Add an earlier trip</div>' +
+    '<div class="note">Paste the link to a results sheet saved by “Archive this trip”, or to an old copy of this sheet from a past trip. Its tables are worked out again from its scores.</div>' +
+    '<div class="form"><div class="fld"><label for="hUrl">Results sheet link</label><input id="hUrl" placeholder="https://docs.google.com/spreadsheets/d/…" autocomplete="off"></div></div>' +
+    '<button class="btn primary" id="hAdd">Add to history</button>';
+  view(h);
+  el('oBack').onclick = showOrg;
+  bind('[data-hrm]', function (b) {
+    if (b.getAttribute('data-arm') !== '1') { b.setAttribute('data-arm', '1'); b.textContent = 'Sure?'; return; }
+    b.textContent = '…';
+    orgCall('apiOrgRemoveHistory', b.getAttribute('data-hrm')).then(function (l) { LB.hist = null; renderOrgHistory(l, '✓ Removed from the history'); }).catch(orgErr);
+  });
+  el('hAdd').onclick = function () {
+    var u = el('hUrl').value.trim(); if (!u) return;
+    el('hAdd').textContent = 'Adding… this can take a minute';
+    orgCall('apiOrgImportHistory', u).then(function (l) { LB.hist = null; renderOrgHistory(l, '✓ Added to the history'); })
+      .catch(function (e) { el('hAdd').textContent = 'Add to history'; orgErr(e); });
+  };
+}
+
+function afterSetup(t) { S.data = null; LB.data = null; store('init', null); store('lb', null); renderTable(t); }
+
+/* ----- rounds & courses ----- */
+var CS_TEES = ['Yellow', 'White', 'Red', 'Blue', 'Black', 'Green', 'Purple', 'Orange'];
+function csBlank() { var a = []; for (var i = 0; i < 18; i++) a.push(''); return a; }
+function csSum(a) { return a.reduce(function (x, y) { return x + (Number(y) || 0); }, 0); }
+function csCopy(o) { return JSON.parse(JSON.stringify(o)); }
+function csTeeOf(id) {
+  var out = null;
+  ORG.cs.data.courses.forEach(function (c) { c.tees.forEach(function (t) { if (t.id === id) out = { course: c, tee: t }; }); });
+  return out;
+}
+function csCourseNamed(name) { return ORG.cs.data.courses.filter(function (c) { return c.name === name; })[0] || null; }
+
+function showSetup(msg) {
+  S.screen = 'org'; view('<div class="msg">Loading rounds and courses…</div>');
+  orgCall('apiOrgCourseSetup').then(function (d) { csTake(d); drawSetup(msg); }).catch(orgErr);
+}
+function csTake(d) {
+  var keepDirty = ORG.cs && ORG.cs.dirty ? ORG.cs.rounds : null;
+  ORG.cs = { data: d, rounds: csCopy(d.rounds), spare: [], dirty: false, arm: false };
+  if (!d.rounds.length) { ORG.cs.rounds = [csNewRound(), csNewRound(), csNewRound()]; ORG.cs.dirty = true; }
+  if (keepDirty) { ORG.cs.rounds = keepDirty; ORG.cs.dirty = true; }
+}
+function csNewRound() { return { id: '', date: '', courseId: '', allowance: 100, locked: false, scored: false, groups: 0, pins: 0 }; }
+
+function drawSetup(msg) {
+  var cs = ORG.cs, n = cs.rounds.length, max = cs.data.max;
+  var h = '<div class="bar"><span>Rounds &amp; courses</span><button class="link" id="oBack">Back</button></div><div id="orgmsg">' + (msg || '') + '</div>' +
+    '<div class="count"><button class="arrow" id="csLess" aria-label="One round fewer"' + (n <= 1 ? ' disabled' : '') + '>−</button>' +
+    '<div><b>' + n + '</b><span>' + (n === 1 ? 'round' : 'rounds') + '</span></div>' +
+    '<button class="arrow" id="csMore" aria-label="One round more"' + (n >= max ? ' disabled' : '') + '>+</button></div>' +
+    '<div class="seg2"><button class="sbtn' + (n === 1 ? ' on' : '') + '" data-csn="1">1 round</button><button class="sbtn' + (n === 3 ? ' on' : '') + '" data-csn="3">3 rounds</button></div>';
+  cs.rounds.forEach(function (r, i) { h += csRoundCard(r, i); });
+  var removing = csRemoving();
+  h += '<button class="btn primary" id="csSave"' + (cs.dirty ? '' : ' disabled style="opacity:.5"') + '>' +
+    (cs.dirty ? (cs.arm ? 'Tap again: ' + csRemoveText(removing) : 'Save rounds') : 'Rounds saved') + '</button>';
+  h += '<div class="bar">Courses</div><div class="note">Saved courses stay here for future trips.</div>';
+  cs.data.courses.forEach(function (c) {
+    h += '<button class="btn compact" data-csc="' + esc(c.name) + '">' + esc(c.name) + '<small>' +
+      esc(c.tees.map(function (t) { return t.tee + ' par ' + csSum(t.par); }).join(' · ')) + '</small></button>';
+  });
+  if (!cs.data.courses.length) h += '<div class="msg">No courses saved yet.</div>';
+  h += '<button class="btn center" id="csNew">+ Add a course</button>';
+  view(h, true);
+  el('oBack').onclick = function () {
+    if (ORG.cs.dirty && !ORG.cs.leaveArm) { ORG.cs.leaveArm = true; el('orgmsg').innerHTML = '<div class="warn">Your round changes aren’t saved. Tap Back again to leave without saving.</div>'; window.scrollTo(0, 0); return; }
+    ORG.cs = null; showOrg();
+  };
+  el('csLess').onclick = function () {
+    var r = cs.rounds[cs.rounds.length - 1];
+    if (r.locked || r.scored) { csMsg('Round ' + cs.rounds.length + (r.locked ? ' is locked' : ' already has scores') + ', so it can’t be removed.'); return; }
+    cs.spare.push(cs.rounds.pop()); csDirty();
+  };
+  el('csMore').onclick = function () { cs.rounds.push(cs.spare.pop() || csNewRound()); csDirty(); };
+  bind('[data-csn]', function (b) {
+    var want = Number(b.getAttribute('data-csn'));
+    for (var k = cs.rounds.length - 1; k >= want; k--) {
+      var r = cs.rounds[k];
+      if (r.locked || r.scored) { csMsg('Round ' + (k + 1) + (r.locked ? ' is locked' : ' already has scores') + ', so it can’t be removed.'); return; }
+    }
+    while (cs.rounds.length > want) cs.spare.push(cs.rounds.pop());
+    while (cs.rounds.length < want) cs.rounds.push(cs.spare.pop() || csNewRound());
+    csDirty();
+  });
+  bind('[data-csc]', function (b) { openCourse(b.getAttribute('data-csc')); });
+  el('csNew').onclick = function () { openCourse(''); };
+  el('csSave').onclick = csSaveRounds;
+  Array.prototype.forEach.call(document.querySelectorAll('[data-rf]'), function (f) {
+    f.addEventListener('change', function () {
+      var i = Number(f.getAttribute('data-ri')), r = cs.rounds[i], k = f.getAttribute('data-rf');
+      if (k === 'course') {
+        if (f.value === '+') { openCourse('', i); return; }
+        var c = csCourseNamed(f.value);
+        r.courseId = c ? (c.tees.filter(function (t) { return t.tee === 'Yellow'; })[0] || c.tees[0]).id : '';
+      } else if (k === 'tee') r.courseId = f.value;
+      else if (k === 'date') r.date = f.value;
+      else if (k === 'allow') r.allowance = f.value.replace(/[^\d]/g, '');
+      csDirty();
+    });
+  });
+  bind('[data-cso]', function (b) { var x = csTeeOf(b.getAttribute('data-cso')); if (x) openCourse(x.course.name, null, x.tee.tee); });
+}
+function csMsg(t, good) { el('orgmsg').innerHTML = '<div class="' + (good ? 'okbox' : 'warn') + '">' + esc(t) + '</div>'; window.scrollTo(0, 0); }
+function csDirty() { ORG.cs.dirty = true; ORG.cs.arm = false; ORG.cs.leaveArm = false; drawSetup(); }
+function csRemoving() {
+  var keep = ORG.cs.rounds.map(function (r) { return r.id; });
+  return ORG.cs.data.rounds.filter(function (r) { return keep.indexOf(r.id) < 0; });
+}
+function csRemoveText(list) {
+  var g = 0, p = 0;
+  list.forEach(function (r) { g += r.groups; p += r.pins; });
+  return 'remove round' + (list.length > 1 ? 's ' : ' ') + list.map(function (r) { return r.no; }).join(', ') +
+    (g ? ' and ' + (list.length > 1 ? 'their ' : 'its ') + g + ' draw group' + (g > 1 ? 's' : '') : '') + (p ? (g ? ',' : ' and ' + (list.length > 1 ? 'their' : 'its')) + ' ' + p + ' nearest-pin hole' + (p > 1 ? 's' : '') : '');
+}
+function csRoundCard(r, i) {
+  var x = csTeeOf(r.courseId), c = x ? x.course : null, t = x ? x.tee : null, off = r.locked ? ' disabled' : '';
+  var courseOff = r.locked || r.scored ? ' disabled' : '';
+  var st;
+  if (r.locked) st = '<span class="dim">Locked: unlock it on the organiser page to change it</span>';
+  else if (!t) st = '<span class="bad">Needs a course</span>';
+  else if (t.rating === '' || t.slope === '') st = '<span class="bad">Rating or slope missing, so no handicaps yet</span>';
+  else if (t.si.some(function (v) { return v === ''; })) st = '<span class="bad">Stroke indexes missing</span>';
+  else st = '<span class="okline">Ready</span>';
+  var h = '<div class="ccard"><div class="ctitle">Round ' + (i + 1) + (r.scored ? ' <small>has scores</small>' : '') + '</div>' +
+    '<div class="fld"><label for="rc' + i + '">Course</label><select id="rc' + i + '" data-ri="' + i + '" data-rf="course"' + courseOff + '><option value="">Choose a course</option>' +
+    ORG.cs.data.courses.map(function (o) { return '<option' + (c && o.name === c.name ? ' selected' : '') + '>' + esc(o.name) + '</option>'; }).join('') +
+    (courseOff ? '' : '<option value="+">+ Add a new course…</option>') + '</select></div>' +
+    '<div class="two"><div class="fld"><label for="rt' + i + '">Tee</label><select id="rt' + i + '" data-ri="' + i + '" data-rf="tee"' + (c ? courseOff : ' disabled') + '>' +
+    (c ? c.tees.map(function (o) { return '<option value="' + esc(o.id) + '"' + (o.id === r.courseId ? ' selected' : '') + '>' + esc(o.tee) + '</option>'; }).join('') : '<option>–</option>') + '</select></div>' +
+    '<div class="fld"><label for="rd' + i + '">Date</label><input type="date" id="rd' + i + '" data-ri="' + i + '" data-rf="date" value="' + esc(r.date) + '"' + off + '></div></div>' +
+    '<div class="two"><div class="fld"><label for="ra' + i + '">Handicap allowance %</label><input id="ra' + i + '" inputmode="numeric" data-ri="' + i + '" data-rf="allow" value="' + esc(r.allowance) + '"' + courseOff + '></div>' +
+    '<div class="fld"><label>Card</label><div class="ro">' + (t ? 'Par ' + csSum(t.par) + (t.rating !== '' ? ' · CR ' + t.rating : '') + (t.slope !== '' ? ' · slope ' + t.slope : '') : '–') + '</div></div></div>' +
+    '<div class="cstat">' + st + '</div>' +
+    (t ? '<button class="link" data-cso="' + esc(t.id) + '">See or change ' + esc(c.name) + ' (' + esc(t.tee) + ')</button>' : '') + '</div>';
+  return h;
+}
+function csSaveRounds() {
+  var cs = ORG.cs, removing = csRemoving();
+  if (removing.some(function (r) { return r.groups || r.pins; }) && !cs.arm) { cs.arm = true; drawSetup(); return; }
+  el('csSave').textContent = 'Saving…';
+  var list = cs.rounds.map(function (r) { return { id: r.id, date: r.date, courseId: r.courseId, allowance: r.allowance }; });
+  orgCall('apiOrgSaveRounds', list).then(function (d) {
+    ORG.cs.dirty = false; csTake(d); csFresh();
+    drawSetup('<div class="okbox">Rounds saved.</div>'); window.scrollTo(0, 0);
+  }).catch(function (e) { cs.arm = false; el('csSave').textContent = 'Save rounds'; orgErr(e); });
+}
+function csFresh() { S.data = null; LB.data = null; store('init', null); store('lb', null); }
+
+/* course editor */
+function csNewTee(name, from) {
+  return { id: '', tee: name, rating: '', slope: '', par: from ? from.par.slice() : csBlank(), si: from ? from.si.slice() : csBlank(), yards: csBlank() };
+}
+function openCourse(name, forRound, teeName) {
+  var c = name ? csCourseNamed(name) : null;
+  ORG.ce = {
+    c: c ? csCopy(c) : { name: '', source: '', method: 'Typed in', tees: [csNewTee('Yellow')] },
+    oldName: c ? c.name : '', tee: 0, how: c ? 'type' : 'photo', notes: '', forRound: forRound == null ? null : forRound,
+    club: c ? c.name : '', paste: '', delArm: false
+  };
+  var want = teeName || 'Yellow';
+  ORG.ce.tee = Math.max(0, ORG.ce.c.tees.map(function (t) { return t.tee; }).indexOf(want));
+  drawCourse(); window.scrollTo(0, 0);
+}
+function csAsk() {
+  var e = ORG.ce, photo = e.how === 'photo';
+  var layout = 'Reply only in this layout, repeating everything from TEE down for each tee. Give 18 numbers on each list, holes 1 to 18, without the out, in and total figures. Put ? for anything you can’t read or find. Never guess. Use the men’s par and stroke index unless a tee only shows ladies’ figures, and say so in NOTE.\n\n' +
+    'COURSE: name\nSOURCE: ' + (photo ? 'scorecard photo' : 'web address used') + '\nTEE: Yellow\nRATING: course rating\nSLOPE: slope rating\nPAR: 18 numbers\nPAR TOTAL: total printed on the card\nSI: 18 numbers\nYARDS: 18 numbers\nNOTE: anything I should check';
+  if (photo) return 'Read this golf scorecard photo for my Live Scoring app. Include every tee shown.\n\n' + layout;
+  return 'Find the scorecard for ' + (e.club.trim() || '[golf club and course]') + ' for my Live Scoring app. Use the club’s own website first, and check the pars match any other source; say in NOTE where they differ. If the club doesn’t show the course rating and slope, look for an official course rating listing. Include the yellow tees and any others shown. Only read pages: don’t sign in, book or submit anything.\n\n' + layout;
+}
+function drawCourse(msg) {
+  var e = ORG.ce, c = e.c, t = c.tees[e.tee];
+  var h = '<div class="bar"><span>' + (e.oldName ? esc(e.oldName) : 'Add a course') + '</span><button class="link" id="ceBack">Back</button></div>' +
+    '<div class="seg3">' + [['photo', 'Photo'], ['web', 'Web search'], ['type', 'Type it in']].map(function (m) {
+      return '<button class="sbtn' + (e.how === m[0] ? ' on' : '') + '" data-how="' + m[0] + '">' + m[1] + '</button>'; }).join('') + '</div>';
+  if (e.how !== 'type') {
+    var photo = e.how === 'photo';
+    h += '<div class="ccard">' + (photo ? '' : '<div class="fld"><label for="ceClub">Golf club and course</label><input id="ceClub" value="' + esc(e.club) + '" autocomplete="off"></div>') +
+      '<ol class="steps"><li>' + (photo ? 'Take a photo of the scorecard, both sides if needed. Open a new chat in your Live Scoring project, add the photo and send this message:'
+        : 'Send this message to Claude in Chrome on your Chromebook, or any Claude chat with web search:') +
+      '<textarea id="ceAsk" class="ask" readonly>' + esc(csAsk()) + '</textarea><button class="sbtn" id="ceCopy">Copy message</button></li>' +
+      '<li>Paste Claude’s whole reply here:<textarea id="cePaste" class="ask" placeholder="COURSE: …">' + esc(e.paste) + '</textarea></li></ol>' +
+      '<button class="btn primary" id="ceRead">Fill in the card below</button></div>';
+  }
+  h += '<div id="orgmsg">' + (msg || '') + '</div>' + (e.notes ? '<div class="probs">' + esc(e.notes).replace(/\n/g, '<br>') + '</div>' : '');
+  h += '<div class="bar">Course details</div><div class="form">' +
+    '<div class="fld"><label for="ceName">Course name</label><input id="ceName" value="' + esc(c.name) + '" autocomplete="off"></div>' +
+    '<div class="teechips">' + c.tees.map(function (x, i) { return '<button class="tab' + (i === e.tee ? ' on' : '') + '" data-tee="' + i + '">' + esc(x.tee || 'New tee') + '</button>'; }).join('') +
+    (c.tees.length < 8 ? '<button class="tab" id="ceAddTee">+ Add tee</button>' : '') + '</div>' +
+    '<div class="two"><div class="fld"><label for="ceTee">Tee name</label><input id="ceTee" value="' + esc(t.tee) + '" autocomplete="off"></div>' +
+    '<div class="fld"><label>&nbsp;</label>' + (c.tees.length > 1 ? '<button class="sbtn wide" id="ceDropTee">Remove this tee</button>' : '') + '</div></div>' +
+    '<div class="two"><div class="fld"><label for="ceRating">Course rating</label><input id="ceRating" inputmode="decimal" value="' + esc(t.rating) + '"></div>' +
+    '<div class="fld"><label for="ceSlope">Slope</label><input id="ceSlope" inputmode="numeric" value="' + esc(t.slope) + '"></div></div>' +
+    '<div class="note" style="margin:0">Handicaps need the rating and slope for this tee. You can save without them and add them later.</div>' +
+    '<table class="ctab"><thead><tr><th>Hole</th><th>Par</th><th>SI</th><th>Yards</th></tr></thead><tbody>';
+  for (var k = 0; k < 18; k++) {
+    h += '<tr><td>' + (k + 1) + '</td>' + ['par', 'si', 'yards'].map(function (f) {
+      return '<td><input data-cf="' + f + '" data-ch="' + k + '" id="c' + f + k + '" inputmode="numeric" autocomplete="off" aria-label="Hole ' + (k + 1) + ' ' + (f === 'si' ? 'stroke index' : f) + '" value="' + esc(t[f][k]) + '"></td>';
+    }).join('') + '</tr>';
+    if (k === 8) h += csTotRow('Out', 'out');
+    if (k === 17) h += csTotRow('In', 'in') + csTotRow('Total', 'all');
+  }
+  h += '</tbody></table><div id="ceCheck" class="note" style="margin:8px 0" aria-live="polite"></div>' +
+    (c.source ? '<div class="note" style="margin:4px 0;overflow-wrap:anywhere">Source: ' + esc(c.source) + '</div>' : '') + '</div>' +
+    '<button class="btn primary" id="ceSave">Save course</button>' +
+    (e.oldName ? '<button class="btn ghost danger" id="ceDel">' + (e.delArm ? 'Tap again to delete this course' : 'Delete this course') + '</button>' : '');
+  view(h, true);
+  csCheck();
+  el('ceBack').onclick = function () { ORG.ce = null; drawSetup(); };
+  bind('[data-how]', function (b) { csReadFields(); e.how = b.getAttribute('data-how'); drawCourse(); });
+  bind('[data-tee]', function (b) { csReadFields(); e.tee = Number(b.getAttribute('data-tee')); drawCourse(); });
+  if (el('ceAddTee')) el('ceAddTee').onclick = function () {
+    csReadFields();
+    var used = c.tees.map(function (x) { return x.tee.toLowerCase(); });
+    var name = CS_TEES.filter(function (x) { return used.indexOf(x.toLowerCase()) < 0; })[0] || '';
+    c.tees.push(csNewTee(name, c.tees[e.tee])); e.tee = c.tees.length - 1;
+    e.notes = 'Par and SI copied to the new tee. Change its name and any holes that differ, then add its rating, slope and yards.';
+    drawCourse();
+  };
+  if (el('ceDropTee')) el('ceDropTee').onclick = function () {
+    var b = el('ceDropTee');
+    if (b.getAttribute('data-arm') !== '1') { b.setAttribute('data-arm', '1'); b.textContent = 'Tap again to remove'; return; }
+    csReadFields(); c.tees.splice(e.tee, 1); e.tee = 0; drawCourse();
+  };
+  if (el('ceClub')) el('ceClub').addEventListener('input', function () { e.club = el('ceClub').value; el('ceAsk').value = csAsk(); });
+  if (el('cePaste')) el('cePaste').addEventListener('input', function () { e.paste = el('cePaste').value; });
+  if (el('ceCopy')) el('ceCopy').onclick = function () { csCopyText(el('ceAsk'), el('ceCopy')); };
+  if (el('ceRead')) el('ceRead').onclick = function () {
+    csReadFields();
+    if (!e.paste.trim()) { csMsg('Paste Claude’s reply in the box first.'); return; }
+    el('ceRead').textContent = 'Reading…';
+    orgCall('apiOrgReadCourse', e.paste).then(function (res) { csMerge(res); drawCourse(); window.scrollTo(0, 0); })
+      .catch(function (x) { el('ceRead').textContent = 'Fill in the card below'; orgErr(x); });
+  };
+  Array.prototype.forEach.call(document.querySelectorAll('[data-cf]'), function (f) {
+    f.addEventListener('focus', function () { f.select(); });
+    f.addEventListener('input', function () {
+      f.value = f.value.replace(/[^\d]/g, '');
+      var k = Number(f.getAttribute('data-ch')), fld = f.getAttribute('data-cf');
+      t[fld][k] = f.value === '' ? '' : Number(f.value);
+      csCheck();
+      if (fld === 'par' && f.value.length === 1 && k < 17) el('cpar' + (k + 1)).focus();
+    });
+    f.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Enter') { ev.preventDefault(); var n = el('c' + f.getAttribute('data-cf') + (Number(f.getAttribute('data-ch')) + 1)); if (n) n.focus(); }
+    });
+  });
+  ['ceName', 'ceTee', 'ceRating', 'ceSlope'].forEach(function (id) { el(id).addEventListener('input', csReadFields); });
+  el('ceSave').onclick = csSaveCourse;
+  if (el('ceDel')) el('ceDel').onclick = function () {
+    if (!e.delArm) { e.delArm = true; el('ceDel').textContent = 'Tap again to delete this course'; return; }
+    el('ceDel').textContent = 'Deleting…';
+    orgCall('apiOrgDeleteCourse', e.oldName).then(function (d) {
+      var nm = e.oldName; ORG.ce = null; csTake(d); csFresh(); drawSetup('<div class="okbox">' + esc(nm) + ' deleted.</div>'); window.scrollTo(0, 0);
+    }).catch(function (x) { e.delArm = false; el('ceDel').textContent = 'Delete this course'; orgErr(x); });
+  };
+}
+function csTotRow(l, k) { return '<tr class="tot"><td>' + l + '</td><td id="cpar-' + k + '"></td><td></td><td id="cyards-' + k + '"></td></tr>'; }
+function csReadFields() {
+  var e = ORG.ce; if (!e || !el('ceName')) return;
+  var t = e.c.tees[e.tee];
+  e.c.name = el('ceName').value; t.tee = el('ceTee').value.trim();
+  t.rating = el('ceRating').value.trim(); t.slope = el('ceSlope').value.trim();
+  var chip = document.querySelector('[data-tee="' + e.tee + '"]'); if (chip) chip.textContent = t.tee || 'New tee';
+}
+function csCheck() {
+  var e = ORG.ce, t = e.c.tees[e.tee], out = [];
+  ['par', 'yards'].forEach(function (f) {
+    el('c' + f + '-out').textContent = csSum(t[f].slice(0, 9)) || '';
+    el('c' + f + '-in').textContent = csSum(t[f].slice(9)) || '';
+    el('c' + f + '-all').textContent = csSum(t[f]) || '';
+  });
+  var si = t.si.map(function (v) { return v === '' ? null : Number(v); });
+  t.par.forEach(function (v, k) { el('cpar' + k).classList.toggle('wrong', v !== '' && !(v >= 3 && v <= 6)); });
+  t.si.forEach(function (v, k) {
+    el('csi' + k).classList.toggle('wrong', v !== '' && (!(v >= 1 && v <= 18) || si.filter(function (x) { return x === si[k]; }).length > 1));
+  });
+  var noPar = t.par.filter(function (v) { return v === ''; }).length, left = [];
+  for (var n = 1; n <= 18; n++) if (si.indexOf(n) < 0) left.push(n);
+  if (noPar) out.push(noPar + ' par' + (noPar > 1 ? 's' : '') + ' to fill in.');
+  if (left.length) out.push(left.length === 18 ? 'Stroke indexes to fill in.' : 'SI not used yet: ' + left.join(', ') + '.');
+  var box = el('ceCheck');
+  box.className = 'note ' + (out.length ? 'badline' : 'okline'); box.style.margin = '8px 0';
+  box.textContent = out.join(' ') || '✓ All 18 pars are in, and every stroke index from 1 to 18 is used once.';
+}
+function csMerge(res) {
+  var e = ORG.ce, c = e.c, got = res.course;
+  var empty = function (t) { return [t.rating, t.slope].concat(t.par, t.si, t.yards).every(function (v) { return v === ''; }); };
+  c.tees = c.tees.filter(function (t) { return !empty(t) || got.tees.some(function (g) { return g.tee.toLowerCase() === t.tee.toLowerCase(); }); });
+  got.tees.forEach(function (g) {
+    var old = c.tees.filter(function (t) { return t.tee.toLowerCase() === g.tee.toLowerCase(); })[0];
+    if (!old) { g.id = ''; c.tees.push(g); return; }
+    ['rating', 'slope'].forEach(function (f) { if (g[f] !== '') old[f] = g[f]; });
+    ['par', 'si', 'yards'].forEach(function (f) { g[f].forEach(function (v, k) { if (v !== '') old[f][k] = v; }); });
+  });
+  if (!c.name) c.name = got.name;
+  c.source = got.source || c.source;
+  c.method = e.how === 'photo' ? 'Photo' : 'Web search';
+  var y = c.tees.map(function (t) { return t.tee; }).indexOf('Yellow');
+  e.tee = y < 0 ? 0 : y;
+  e.notes = ['Filled in: ' + got.tees.map(function (t) { return t.tee; }).join(', ') + '. Check it against the card, then save.'].concat(res.notes).join('\n');
+  e.how = 'type'; e.paste = '';
+}
+function csCopyText(box, btn) {
+  var done = function (ok) { btn.textContent = ok ? 'Copied' : 'Press and hold the message to copy it'; };
+  box.focus(); box.select(); box.setSelectionRange(0, box.value.length);
+  var ok = false;
+  try { ok = document.execCommand('copy'); } catch (x) { ok = false; }
+  if (ok) return done(true);
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(box.value).then(function () { done(true); }, function () { done(false); });
+  else done(false);
+}
+function csSaveCourse() {
+  csReadFields();
+  var e = ORG.ce, back = e.forRound;
+  var input = { oldName: e.oldName, name: e.c.name, source: e.c.source, method: e.c.method, tees: e.c.tees };
+  el('ceSave').textContent = 'Saving…';
+  orgCall('apiOrgSaveCourse', input).then(function (d) {
+    var name = d.savedName, teeName = e.c.tees[e.tee] ? e.c.tees[e.tee].tee : '';
+    ORG.ce = null; csTake(d); csFresh();
+    var msg = name + ' saved.';
+    if (back != null && ORG.cs.rounds[back]) {
+      var c = csCourseNamed(name);
+      if (c) {
+        ORG.cs.rounds[back].courseId = (c.tees.filter(function (t) { return t.tee === 'Yellow'; })[0] || c.tees[0]).id;
+        ORG.cs.dirty = true; msg += ' Now tap Save rounds to use it in round ' + (back + 1) + '.';
+      }
+    }
+    if (d.scoredWarning) msg += ' A round with scores uses it, so its points have been worked out again.';
+    drawSetup('<div class="okbox">' + esc(msg) + '</div>'); window.scrollTo(0, 0);
+  }).catch(function (x) { el('ceSave').textContent = 'Save course'; orgErr(x); });
+}
+
+/* ----- game setup ----- */
+function showGame(msg) {
+  S.screen = 'org'; view('<div class="msg">Loading game setup…</div>');
+  orgCall('apiOrgGame').then(function (g) { ORG.game = g; drawGame(msg); }).catch(orgErr);
+}
+function drawGame(msg) {
+  var g = ORG.game;
+  var tick = function (id, on, title, sub) {
+    return '<label class="tick" for="' + id + '"><input type="checkbox" id="' + id + '"' + (on ? ' checked' : '') + '>' +
+      '<span><b>' + title + '</b><small>' + sub + '</small></span></label>';
+  };
+  var h = '<div class="bar"><span>Game setup</span><button class="link" id="oBack">Back</button></div><div id="orgmsg">' + (msg || '') + '</div>' +
+    '<div class="form"><div class="fld"><label for="gName">Name (optional)</label><input id="gName" maxlength="60" placeholder="e.g. Sunday roll-up" value="' + esc(g.name) + '"></div></div>' +
+    '<div class="bar">Main game</div><div class="seg2">' + g.games.map(function (x) {
+      return '<button class="sbtn' + (x === g.game ? ' on' : '') + '" data-gm="' + esc(x) + '">' + esc(x) + '</button>'; }).join('') + '</div>' +
+    '<div class="note">Full handicap. Points per hole: par + shots − gross + 2, never below 0.</div>' +
+    '<div class="bar">Side games</div><div class="ccard">' +
+    tick('gPairs', g.pairs, 'Dormie pairs', 'The two partners’ points added together. Shows a Dormie pairs leaderboard.') +
+    (g.pairs ? '<button class="sbtn wide" id="gSetPairs" style="margin:2px 0 10px">Set up pairs · ' + g.pairCount + (g.pairCount === 1 ? ' pair' : ' pairs') + '</button>' : '') +
+    tick('gNtp', g.ntp, 'Nearest the pin', 'Pick up to 4 holes per round and record the winners.') + '</div>' +
+    '<div class="note">Rounds and courses are set in Rounds &amp; courses. With one round there’s no Combined table.</div>' +
+    '<button class="btn primary" id="gSave">Save game setup</button>';
+  view(h);
+  el('oBack').onclick = showOrg;
+  bind('[data-gm]', function (b) { g.game = b.getAttribute('data-gm'); drawGame(); });
+  el('gPairs').onchange = function () { g.pairs = el('gPairs').checked; g.name = el('gName').value; drawGame(); };
+  el('gNtp').onchange = function () { g.ntp = el('gNtp').checked; };
+  if (el('gSetPairs')) el('gSetPairs').onclick = function () { showPairs(true); };
+  el('gSave').onclick = function () {
+    el('gSave').textContent = 'Saving…';
+    var input = { name: el('gName').value, game: g.game, pairs: el('gPairs').checked, ntp: el('gNtp').checked };
+    orgCall('apiOrgSaveGame', input).then(function (r) {
+      ORG.game = r; csFresh(); drawGame('<div class="okbox">Game setup saved.' + (r.pairs && !r.pairCount ? ' Now set up the pairs.' : '') + '</div>');
+    }).catch(function (e) { el('gSave').textContent = 'Save game setup'; orgErr(e); });
+  };
+}
+
+/* ----- Dormie pairs, picked from the player list ----- */
+function showPairs(fromGame) {
+  S.screen = 'org'; view('<div class="msg">Loading pairs…</div>');
+  orgCall('apiOrgPairs').then(function (d) {
+    ORG.pairs = { players: d.players, list: d.pairs.map(function (p) { return { id: p.id, name: p.name, a: p.a, b: p.b, auto: !p.name }; }), back: fromGame };
+    if (!ORG.pairs.list.length) ORG.pairs.list.push({ id: '', name: '', a: '', b: '' });
+    drawPairs();
+  }).catch(orgErr);
+}
+function pName(id) { var p = ORG.pairs.players.filter(function (x) { return x.id === id; })[0]; return p ? p.first + ' ' + p.surname : ''; }
+function pSurname(id) { var p = ORG.pairs.players.filter(function (x) { return x.id === id; })[0]; return p ? p.surname : ''; }
+function drawPairs(msg) {
+  var P = ORG.pairs, count = {};
+  P.list.forEach(function (p) { [p.a, p.b].forEach(function (id) { if (id) count[id] = (count[id] || 0) + 1; }); });
+  var free = P.players.filter(function (x) { return !count[x.id]; });
+  var opt = function (sel, me) {
+    return '<option value="">Choose a player</option>' + P.players.map(function (x) {
+      var taken = count[x.id] && x.id !== me;
+      return '<option value="' + esc(x.id) + '"' + (x.id === sel ? ' selected' : '') + '>' + esc(x.first + ' ' + x.surname) + (taken ? ' (already paired)' : '') + '</option>';
+    }).join('');
+  };
+  var h = '<div class="bar"><span>Dormie pairs · ' + P.list.length + '</span><button class="link" id="oBack">Back</button></div><div id="orgmsg">' + (msg || '') + '</div>';
+  P.list.forEach(function (p, i) {
+    var twice = [p.a, p.b].some(function (id) { return id && count[id] > 1; }) || (p.a && p.a === p.b);
+    h += '<div class="ccard"><div class="ctitle">Pair ' + (i + 1) + (twice ? ' <small class="badline">a player is in two pairs</small>' : '') + '</div>' +
+      '<div class="two"><div class="fld"><label for="pa' + i + '">Player 1</label><select id="pa' + i + '" data-pi="' + i + '" data-pf="a">' + opt(p.a, p.a) + '</select></div>' +
+      '<div class="fld"><label for="pb' + i + '">Player 2</label><select id="pb' + i + '" data-pi="' + i + '" data-pf="b">' + opt(p.b, p.b) + '</select></div></div>' +
+      '<div class="two"><div class="fld"><label for="pn' + i + '">Pair name</label><input id="pn' + i + '" data-pi="' + i + '" data-pf="name" maxlength="60" value="' + esc(p.name) + '" placeholder="Surname &amp; Surname"></div>' +
+      '<div class="fld"><label>&nbsp;</label><button class="sbtn wide" data-prm="' + i + '">Remove pair</button></div></div></div>';
+  });
+  h += '<button class="btn center" id="pAdd">+ Add a pair</button>';
+  if (free.length) h += '<div class="probs">Not in a pair yet: ' + free.map(function (x) { return esc(x.first + ' ' + x.surname); }).join(', ') + '</div>';
+  else h += '<div class="note okline">✓ Every player is in a pair.</div>';
+  h += '<button class="btn primary" id="pSave">Save pairs</button>';
+  view(h, true);
+  el('oBack').onclick = function () { if (P.back) showGame(); else showOrg(); };
+  el('pAdd').onclick = function () { P.list.push({ id: '', name: '', a: '', b: '', auto: true }); drawPairs(); window.scrollTo(0, document.body.scrollHeight); };
+  bind('[data-prm]', function (b) {
+    if (b.getAttribute('data-arm') !== '1') { b.setAttribute('data-arm', '1'); b.textContent = 'Tap again'; return; }
+    P.list.splice(Number(b.getAttribute('data-prm')), 1); drawPairs();
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('[data-pf]'), function (f) {
+    f.addEventListener(f.tagName === 'SELECT' ? 'change' : 'input', function () {
+      var p = P.list[Number(f.getAttribute('data-pi'))], k = f.getAttribute('data-pf');
+      if (k === 'name') { p.name = f.value; p.auto = !f.value; return; }
+      p[k] = f.value;
+      if (p.auto || !p.name) { p.name = p.a && p.b ? pSurname(p.a) + ' & ' + pSurname(p.b) : ''; p.auto = true; }
+      drawPairs();
+    });
+  });
+  el('pSave').onclick = function () {
+    el('pSave').textContent = 'Saving…';
+    var list = P.list.filter(function (p) { return p.a || p.b || p.name; }).map(function (p) { return { id: p.id, name: p.name, a: p.a, b: p.b }; });
+    orgCall('apiOrgSavePairs', list).then(function (d) {
+      P.list = d.pairs.map(function (p) { return { id: p.id, name: p.name, a: p.a, b: p.b }; });
+      csFresh(); drawPairs('<div class="okbox">Pairs saved.</div>'); window.scrollTo(0, 0);
+    }).catch(function (e) { el('pSave').textContent = 'Save pairs'; orgErr(e); });
+  };
+}
+
+/* ----- draw: who's playing, random draw, move players ----- */
+function showDraw(msg) {
+  S.screen = 'org'; view('<div class="msg">Loading the draw…</div>');
+  orgCall('apiOrgDraw').then(function (d) { drTake(d); drawDraw(msg); }).catch(orgErr);
+}
+function drTake(d) {
+  var old = ORG.dr || {};
+  d.rounds = d.rounds.filter(function (r) { return r.course; });
+  var open = d.rounds.filter(function (r) { return !r.locked && !r.scored; });
+  ORG.dr = {
+    data: d, playing: d.playing.slice(), groups: {}, dirty: {}, sel: null,
+    pick: open.map(function (r) { return r.id; }), first: old.first || drFirstTee(d), gap: old.gap || 10,
+    showPlayers: old.showPlayers != null ? old.showPlayers : !d.rounds.some(function (r) { return r.groups.length; })
+  };
+  d.rounds.forEach(function (r) { ORG.dr.groups[r.id] = r.groups.map(function (g) { return { teeTime: g.teeTime, players: g.players.slice() }; }); });
+}
+function drFirstTee(d) {
+  var t = '';
+  d.rounds.forEach(function (r) { r.groups.forEach(function (g) { if (!t && /^\d{1,2}:\d{2}$/.test(g.teeTime)) t = g.teeTime; }); });
+  return t ? (t.length === 4 ? '0' + t : t) : '10:00';
+}
+function drPlayer(id) { return ORG.dr.data.players.filter(function (p) { return p.id === id; })[0] || { first: '', surname: id }; }
+function drRound(id) { return ORG.dr.data.rounds.filter(function (r) { return r.id === id; })[0]; }
+
+/** Which rounds each pair plays together in: { 'P01|P02': ['R1','R3'] }. */
+function drMeets() {
+  var out = {};
+  ORG.dr.data.rounds.forEach(function (r) {
+    (ORG.dr.groups[r.id] || []).forEach(function (g) {
+      for (var i = 0; i < g.players.length; i++) for (var j = i + 1; j < g.players.length; j++) {
+        var a = g.players[i], b = g.players[j], k = a < b ? a + '|' + b : b + '|' + a;
+        (out[k] = out[k] || []).push(r.no);
+      }
+    });
+  });
+  return out;
+}
+
+function drawDraw(msg) {
+  var D = ORG.dr, d = D.data, meets = drMeets();
+  var dirtyCount = Object.keys(D.dirty).length + (D.pdirty ? 1 : 0);
+  var h = '<div class="bar"><span>Draw</span><button class="link" id="oBack">Back</button></div><div id="orgmsg">' + (msg || '') + '</div>';
+
+  // who's playing
+  h += '<div class="bar"><span>Who’s playing · ' + D.playing.length + ' of ' + d.players.length + '</span>' +
+    '<button class="link" id="dShowP">' + (D.showPlayers ? 'Hide' : 'Change') + '</button></div>';
+  if (D.showPlayers) {
+    h += '<div class="seg2"><button class="sbtn" id="dAll">Everyone</button><button class="sbtn" id="dNone">No one</button></div><div class="plist">' +
+      d.players.map(function (p) {
+        var on = D.playing.indexOf(p.id) >= 0;
+        return '<label class="pick' + (on ? ' on' : '') + '"><input type="checkbox" data-play="' + esc(p.id) + '"' + (on ? ' checked' : '') + '>' +
+          '<span><small>' + esc(p.first) + '</small><b>' + esc(p.surname) + '</b></span></label>';
+      }).join('') + '</div>';
+  } else {
+    h += '<div class="note">' + esc(D.playing.map(function (id) { var p = drPlayer(id); return p.first + ' ' + p.surname; }).join(', ') || 'No one ticked yet.') + '</div>';
+  }
+
+  // random draw
+  var open = d.rounds.filter(function (r) { return !r.locked && !r.scored; });
+  var sizes = drSizes(D.playing.length);
+  if (!d.rounds.length) return view(h + '<div class="msg">No round has a course yet. Set one in Organiser › Rounds &amp; courses, then come back to make the draw.</div>', true), el('oBack').onclick = function () { ORG.dr = null; showOrg(); };
+  h += '<div class="bar">Random draw</div><div class="ccard dmake">';
+  if (!open.length) h += '<div class="note" style="margin:6px 0">Every round has scores or is locked, so there’s nothing left to draw. You can still move players below.</div>';
+  else {
+    if (d.rounds.length > 1) h += '<div class="flabel">Rounds to draw</div><div class="rpick" style="grid-template-columns:repeat(' + Math.min(d.rounds.length, 4) + ',minmax(0,1fr))">' + d.rounds.map(function (r) {
+      var can = !r.locked && !r.scored, on = can && D.pick.indexOf(r.id) >= 0;
+      return '<button class="sbtn' + (on ? ' on' : '') + '" data-dpick="' + esc(r.id) + '"' + (can ? '' : ' disabled style="opacity:.45"') + '>Round ' + r.no + '</button>';
+    }).join('') + '</div>';
+    h += '<div class="two"><div class="fld"><label for="dFirst">First tee</label><input type="time" id="dFirst" value="' + esc(D.first) + '"></div>' +
+      '<div class="fld"><label for="dGap">Minutes apart</label><select id="dGap">' + [7, 8, 9, 10, 12, 15].map(function (m) {
+        return '<option' + (m === Number(D.gap) ? ' selected' : '') + '>' + m + '</option>'; }).join('') + '</select></div></div>' +
+      '<div class="note" style="margin:4px 0 8px">' + (D.playing.length < 2 ? 'Tick at least two players.' :
+        D.playing.length + ' players → ' + sizes.map(function (s) { return s === 4 ? 'fourball' : s === 3 ? 'threeball' : s + '-ball'; })
+          .reduce(function (acc, s) { var l = acc[acc.length - 1]; if (l && l.s === s) l.n++; else acc.push({ s: s, n: 1 }); return acc; }, [])
+          .map(function (x) { return x.n + ' ' + x.s + (x.n > 1 ? 's' : ''); }).join(' + ') +
+        (sizes.length > 1 && sizes[0] < 4 ? '. Smaller groups go out first.' : '.') +
+        (D.playing.length === 5 ? ' Five can’t be split into groups of 3 or 4, so one group has two.' : '') +
+        (d.rounds.length > 1 ? ' Players are kept apart from people they’ve already been drawn with where possible.' : '')) + '</div>' +
+      '<button class="btn primary" id="dMake"' + (D.playing.length < 2 || !D.pick.length ? ' disabled' : '') + '>Make random draw</button>';
+  }
+  h += '</div>';
+
+  // the draw itself
+  d.rounds.forEach(function (r) {
+    var gs = D.groups[r.id] || [], placed = {};
+    gs.forEach(function (g) { g.players.forEach(function (id) { placed[id] = true; }); });
+    var missing = D.playing.filter(function (id) { return !placed[id]; });
+    var extra = Object.keys(placed).filter(function (id) { return D.playing.indexOf(id) < 0; });
+    var reps = [];
+    h += '<div class="bar"><span>Round ' + r.no + (r.date ? ' · ' + esc(r.date) : '') + '</span>' +
+      (r.locked ? '<span class="small">Locked</span>' : r.scored ? '<span class="small">Has scores</span>' : D.dirty[r.id] ? '<span class="tagns">Not saved</span>' : '') + '</div>' +
+      '<div class="rsub">' + esc(r.course) + '</div>';
+    if (!gs.length) h += '<div class="msg">No draw yet.</div>';
+    if (r.scored && !r.locked) h += '<div class="note">This round has scores. If you move someone, the scorer for their old group should reopen it before scoring again.</div>';
+    gs.forEach(function (g, gi) {
+      var n = g.players.length, warn = n > 4 ? 'Too many: the most is 4' : n && n < 3 && gs.length > 1 ? 'Fewer than 3' : '';
+      var selHere = D.sel && D.sel.r === r.id && D.sel.g === gi;
+      h += '<div class="dcard' + (warn ? ' warnc' : '') + '"><div class="dhead"><span>Group ' + (gi + 1) + '</span>' +
+        '<input type="time" class="tt" data-dtt="' + esc(r.id) + '|' + gi + '" value="' + esc(g.teeTime) + '" aria-label="Round ' + r.no + ' group ' + (gi + 1) + ' tee time"' + (r.locked ? ' disabled' : '') + '>' +
+        (warn ? '<span class="badline small">' + warn + '</span>' : '') + '</div><div class="chips">';
+      g.players.forEach(function (id, pi) {
+        var p = drPlayer(id), others = [];
+        g.players.forEach(function (o) {
+          if (o === id) return;
+          var k = id < o ? id + '|' + o : o + '|' + id, m = meets[k] || [];
+          if (m.length > 1) others.push(drPlayer(o).first + ' ' + drPlayer(o).surname + ' (rounds ' + m.join(' & ') + ')');
+          if (m.length > 1 && id < o) reps.push(p.first + ' ' + p.surname + ' & ' + drPlayer(o).first + ' ' + drPlayer(o).surname + ': rounds ' + m.join(' & '));
+        });
+        var sel = D.sel && D.sel.r === r.id && D.sel.g === gi && D.sel.p === pi;
+        h += '<button class="pchip' + (sel ? ' sel' : '') + (others.length ? ' rep' : '') + '" data-dp="' + esc(r.id) + '|' + gi + '|' + pi + '"' + (r.locked ? ' disabled' : '') + '>' +
+          '<small>' + esc(p.first) + '</small><b>' + esc(p.surname) + '</b>' + (others.length ? '<i>Also with ' + esc(others.join(', ')) + '</i>' : '') + '</button>';
+      });
+      h += '</div>';
+      if (D.sel && D.sel.r === r.id && !selHere && n < 4) h += '<button class="sbtn wide" data-dmove="' + esc(r.id) + '|' + gi + '">Move ' + esc(drPlayer(drSelId()).first) + ' here</button>';
+      h += '</div>';
+    });
+    if (missing.length && gs.length) {
+      h += '<div class="dcard warnc"><div class="dhead"><span>Not in the draw</span></div><div class="chips">' + missing.map(function (id) {
+        var sel = D.sel && D.sel.r === r.id && D.sel.g === -1 && D.sel.id === id, p = drPlayer(id);
+        return '<button class="pchip' + (sel ? ' sel' : '') + '" data-dout="' + esc(r.id) + '|' + esc(id) + '"' + (r.locked ? ' disabled' : '') + '><small>' + esc(p.first) + '</small><b>' + esc(p.surname) + '</b></button>';
+      }).join('') + '</div></div>';
+    }
+    if (extra.length) h += '<div class="probs">Drawn but not ticked as playing: ' + esc(extra.map(function (id) { var p = drPlayer(id); return p.first + ' ' + p.surname; }).join(', ')) + '</div>';
+    if (reps.length) h += '<div class="probs"><b>Playing together more than once:</b><br>' + reps.map(esc).join('<br>') + '</div>';
+    if (!r.locked && gs.length) h += '<div class="seg2">' +
+      (D.sel && D.sel.r === r.id ? '<button class="sbtn" data-dnew="' + esc(r.id) + '">Move ' + esc(drPlayer(drSelId()).first) + ' to a new group</button>' : '<span></span>') +
+      (D.sel && D.sel.r === r.id && D.sel.g >= 0 ? '<button class="sbtn" data-dout2="' + esc(r.id) + '">Take ' + esc(drPlayer(drSelId()).first) + ' out</button>' : '<span></span>') + '</div>';
+  });
+  if (d.rounds.length > 1) {
+    var total = Object.keys(meets).filter(function (k) { return meets[k].length > 1; }).length;
+    h += '<div class="note ' + (total ? 'badline' : 'okline') + '">' + (total ? total + (total === 1 ? ' pair plays' : ' pairs play') + ' together more than once. They’re marked in red.' : '✓ No one plays with the same person twice.') + '</div>';
+  }
+  h += '<div class="note">To move someone, tap them, then tap a player in another group to swap, or tap “Move here”.</div>';
+  h += '<button class="btn primary" id="dSave"' + (dirtyCount ? '' : ' disabled style="opacity:.5"') + '>' + (dirtyCount ? 'Save draw' : 'Draw saved') + '</button>';
+  view(h, true);
+
+  el('oBack').onclick = function () {
+    if ((Object.keys(D.dirty).length || D.pdirty) && !D.leaveArm) { D.leaveArm = true; csMsg('The draw isn’t saved. Tap Back again to leave without saving.'); return; }
+    ORG.dr = null; showOrg();
+  };
+  el('dShowP').onclick = function () { D.showPlayers = !D.showPlayers; drawDraw(); };
+  if (el('dAll')) el('dAll').onclick = function () { D.playing = d.players.map(function (p) { return p.id; }); D.pdirty = true; drawDraw(); };
+  if (el('dNone')) el('dNone').onclick = function () { D.playing = []; D.pdirty = true; drawDraw(); };
+  Array.prototype.forEach.call(document.querySelectorAll('[data-play]'), function (c) {
+    c.onchange = function () {
+      var id = c.getAttribute('data-play');
+      D.playing = D.playing.filter(function (x) { return x !== id; });
+      if (c.checked) D.playing.push(id);
+      D.pdirty = true; drawDraw();
+    };
+  });
+  bind('[data-dpick]', function (b) {
+    var id = b.getAttribute('data-dpick'), i = D.pick.indexOf(id);
+    if (i >= 0) D.pick.splice(i, 1); else D.pick.push(id);
+    drawDraw();
+  });
+  if (el('dFirst')) el('dFirst').onchange = function () { D.first = el('dFirst').value; };
+  if (el('dGap')) el('dGap').onchange = function () { D.gap = Number(el('dGap').value); };
+  if (el('dMake')) el('dMake').onclick = drMake;
+  bind('[data-dp]', function (b) { var a = b.getAttribute('data-dp').split('|'); drTap(a[0], Number(a[1]), Number(a[2])); });
+  bind('[data-dout]', function (b) { var a = b.getAttribute('data-dout').split('|'); drTapOut(a[0], a[1]); });
+  bind('[data-dmove]', function (b) { var a = b.getAttribute('data-dmove').split('|'); drMoveTo(a[0], Number(a[1])); });
+  bind('[data-dnew]', function (b) { var r = b.getAttribute('data-dnew'); D.groups[r].push({ teeTime: drNextTee(r), players: [] }); drMoveTo(r, D.groups[r].length - 1); });
+  bind('[data-dout2]', function (b) { var r = b.getAttribute('data-dout2'); drTake1(); D.dirty[r] = true; D.sel = null; drTidy(r); drawDraw(); });
+  Array.prototype.forEach.call(document.querySelectorAll('[data-dtt]'), function (f) {
+    f.onchange = function () { var a = f.getAttribute('data-dtt').split('|'); D.groups[a[0]][Number(a[1])].teeTime = f.value; D.dirty[a[0]] = true; drawDraw(); };
+  });
+  el('dSave').onclick = drSave;
+}
+function drSizes(n) {
+  if (n <= 0) return []; if (n <= 4) return [n]; if (n === 5) return [2, 3];
+  var t = (4 - n % 4) % 4, out = [], i;
+  for (i = 0; i < t; i++) out.push(3);
+  for (i = 0; i < (n - 3 * t) / 4; i++) out.push(4);
+  return out;
+}
+function drSelId() {
+  var D = ORG.dr, s = D.sel;
+  if (!s) return '';
+  return s.g === -1 ? s.id : D.groups[s.r][s.g].players[s.p];
+}
+/** Takes the selected player out of their group and returns their id. */
+function drTake1() {
+  var D = ORG.dr, s = D.sel, id = drSelId();
+  if (s.g >= 0) D.groups[s.r][s.g].players.splice(s.p, 1);
+  return id;
+}
+function drTidy(r) { ORG.dr.groups[r] = ORG.dr.groups[r].filter(function (g) { return g.players.length; }); }
+function drNextTee(r) {
+  var gs = ORG.dr.groups[r], last = gs.length ? gs[gs.length - 1].teeTime : '';
+  var m = /^(\d{1,2}):(\d{2})$/.exec(last || '');
+  if (!m) return '';
+  var t = (Number(m[1]) * 60 + Number(m[2]) + Number(ORG.dr.gap || 10)) % 1440;
+  return (t < 600 ? '0' : '') + Math.floor(t / 60) + ':' + (t % 60 < 10 ? '0' : '') + t % 60;
+}
+function drTap(r, g, p) {
+  var D = ORG.dr, s = D.sel;
+  if (!s || s.r !== r) { D.sel = { r: r, g: g, p: p }; drawDraw(); return; }
+  if (s.g === g && s.p === p) { D.sel = null; drawDraw(); return; }
+  if (s.g === g) { D.sel = { r: r, g: g, p: p }; drawDraw(); return; }
+  var target = D.groups[r][g].players[p];
+  if (s.g === -1) { D.groups[r][g].players[p] = s.id; }
+  else { var mine = D.groups[r][s.g].players[s.p]; D.groups[r][s.g].players[s.p] = target; D.groups[r][g].players[p] = mine; }
+  D.dirty[r] = true; D.sel = null; drawDraw();
+}
+function drTapOut(r, id) {
+  var D = ORG.dr;
+  if (D.sel && D.sel.r === r && D.sel.g === -1 && D.sel.id === id) D.sel = null;
+  else if (D.sel && D.sel.r === r && D.sel.g >= 0) {   // swap an unplaced player in
+    D.groups[r][D.sel.g].players[D.sel.p] = id; D.dirty[r] = true; D.sel = null;
+  } else D.sel = { r: r, g: -1, id: id };
+  drawDraw();
+}
+function drMoveTo(r, g) {
+  var D = ORG.dr, id = drTake1();
+  D.groups[r][g].players.push(id);
+  D.dirty[r] = true; D.sel = null; drTidy(r); drawDraw();
+}
+function drMake() {
+  var D = ORG.dr, again = D.pick.some(function (id) { return (D.groups[id] || []).length; });
+  if (again && !D.remakeArm) { D.remakeArm = true; el('dMake').textContent = 'Tap again to replace the current draw'; return; }
+  D.remakeArm = false;
+  el('dMake').textContent = 'Drawing…';
+  orgCall('apiOrgMakeDraw', D.playing, D.pick, D.first, D.gap).then(function (res) {
+    D.data.playing = D.playing.slice(); D.pdirty = false;
+    Object.keys(res).forEach(function (rid) { D.groups[rid] = res[rid]; D.dirty[rid] = true; });
+    D.sel = null; D.showPlayers = false;
+    drawDraw('<div class="okbox">New draw made. Check it, move anyone if needed, then tap Save draw.</div>');
+    window.scrollTo(0, 0);
+  }).catch(function (e) { el('dMake').textContent = 'Make random draw'; orgErr(e); });
+}
+function drSave() {
+  var D = ORG.dr, ids = Object.keys(D.dirty);
+  el('dSave').textContent = 'Saving…';
+  var list = ids.map(function (rid) { return { id: rid, groups: D.groups[rid] }; });
+  orgCall('apiOrgSaveDraw', list, D.playing).then(function (d) {
+    drTake(d); csFresh();
+    drawDraw('<div class="okbox">Draw saved.' + (d.notes && d.notes.length ? ' ' + esc(d.notes.join(' ')) : '') + '</div>');
+    window.scrollTo(0, 0);
+  }).catch(function (e) { el('dSave').textContent = 'Save draw'; orgErr(e); });
+}
+
+/* ---------- start ---------- */
+function route() {
+  if (!round()) return showRounds();
+  if (!grp()) return showGroups();
+  if (!S.who) return showWho();
+  if (!S.pin) return showPin();
+  openGroup();
+}
+function start() {
+  S.r = load('r', null); S.g = load('g', null); S.who = load('who', null); S.pin = load('pin', null);
+  S.mode = load('mode', 'board'); LB.tab = load('lbtab', null);
+  drawModes(); setStatus();
+  if (S.mode === 'board') showBoard();
+  if (S.mode === 'org') showOrg();
+  call('apiInit').then(function (d) { S.data = d; store('init', d); if (S.mode === 'score') route(); flush(); })
+    .catch(function (e) {
+      var d = load('init', null);
+      if (d) { S.data = d; if (S.mode === 'score') { setErr('Offline'); route(); } return; }
+      if (S.mode !== 'score') return;
+      view('<div class="warn">' + esc(niceErr(e)) + '</div><button class="btn" id="retry">Try again</button>');
+      el('retry').onclick = start;
+    });
+}
+start();
+</script>
+</body>
+</html>
