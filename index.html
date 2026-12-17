@@ -206,7 +206,7 @@ body { padding-top:env(safe-area-inset-top); padding-bottom:env(safe-area-inset-
 <body>
 <div class="top"><div class="brand">LIVE SCORING</div><div class="status" id="status"></div></div>
 <div class="modes" id="modes"></div>
-<div class="wrap" id="app"><div class="msg">Loading…</div></div>
+<div class="wrap" id="app"><div class="msg">Loading… the first load can take up to 15 seconds.</div></div>
 
 <script>
 var S = { data: null, r: null, g: null, who: null, pin: null, players: null, locked: false, hole: 1, act: 0, screen: '' };
@@ -226,9 +226,23 @@ function call(fn) {
     var r = google.script.run.withSuccessHandler(res).withFailureHandler(rej);
     r[fn].apply(r, args);
   });
-  return fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn: fn, args: args }) })
-    .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
-    .then(function (d) { if (!d || !d.ok) throw new Error((d && d.error) || 'No reply'); return d.result; });
+  var ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  var timer = ctl ? setTimeout(function () { ctl.abort(); }, 30000) : null;
+  var opts = { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn: fn, args: args }) };
+  if (ctl) opts.signal = ctl.signal;
+  return fetch(API_URL, opts)
+    .then(function (r) { if (!r.ok) throw new Error('NET:HTTP ' + r.status); return r.text(); })
+    .then(function (t) {
+      clearTimeout(timer);
+      var d; try { d = JSON.parse(t); } catch (x) { throw new Error('NET:Bad reply ' + t.slice(0, 60)); }
+      if (!d || !d.ok) throw new Error((d && d.error) || 'NET:No reply');
+      return d.result;
+    }, function (e) {
+      clearTimeout(timer);
+      var m = String((e && e.message) || e);
+      if (m.indexOf('LS:') >= 0 || m.indexOf('NET:') === 0) throw e;
+      throw new Error('NET:' + (e && e.name === 'AbortError' ? 'No answer in 30 seconds' : ((e && e.name) || '') + ' ' + m));
+    });
 }
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 function el(id) { return document.getElementById(id); }
@@ -236,7 +250,8 @@ function view(html, keepScroll) { var y = window.scrollY; el('app').innerHTML = 
 function bind(sel, fn) { Array.prototype.forEach.call(document.querySelectorAll(sel), function (b) { b.addEventListener('click', function () { fn(b); }); }); }
 function nameHtml(p) { return '<span class="name"><span class="f">' + esc(p.first) + '</span><span class="s">' + esc(p.surname) + '</span></span>'; }
 function errParts(e) { var m = String((e && e.message) || e || ''); var i = m.indexOf('LS:'); if (i < 0) return null; var p = m.slice(i).split(':'); return { code: p[1], msg: p.slice(2).join(':').trim() }; }
-function niceErr(e) { var p = errParts(e); return p ? p.msg : 'No signal. It will keep trying.'; }
+function netDetail(e) { var m = String((e && e.message) || e || ''); return m.indexOf('NET:') === 0 ? m.slice(4) : ''; }
+function niceErr(e) { var p = errParts(e); if (p) return p.msg; var d = netDetail(e); return 'No signal. It will keep trying.' + (d ? ' (' + d + ')' : ''); }
 
 /* ---------- scoring maths (same rules as the Sheet) ---------- */
 function shots(h, si) {
