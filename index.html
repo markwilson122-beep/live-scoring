@@ -504,8 +504,10 @@ function showBoard() {
   clearInterval(LB.timer);
   LB.timer = setInterval(function () { if (S.screen === 'board' && !document.hidden) loadBoard(); }, 45000);
 }
+var BOOT = null; // the opening request from the GitHub page, shared by the board and the score screens
 function loadBoard() {
-  call('apiLeaderboards').then(function (d) {
+  var b = BOOT; BOOT = null;
+  (b ? b.then(function (r) { return r.lb; }) : call('apiLeaderboards')).then(function (d) {
     LB.data = d; LB.at = new Date(); LB.failed = false; store('lb', d);
     if (S.screen === 'board') renderBoard(true);
   }).catch(function (e) {
@@ -1647,10 +1649,14 @@ function route() {
 function start() {
   S.r = load('r', null); S.g = load('g', null); S.who = load('who', null); S.pin = load('pin', null);
   S.mode = load('mode', 'board'); LB.tab = load('lbtab', null);
+  var sp = IN_GOOGLE ? null : call('apiStart');
+  BOOT = sp;
+  if (sp) sp.then(function (r) { if (r && r.lb) { LB.data = r.lb; LB.at = new Date(); store('lb', r.lb); } }, function () {});
   drawModes(); setStatus();
   if (S.mode === 'board') showBoard();
   if (S.mode === 'org') showOrg();
-  call('apiInit').then(function (d) { S.data = d; store('init', d); if (S.mode === 'score') route(); flush(); })
+  BOOT = null;
+  (sp ? sp.then(function (r) { return r.init; }) : call('apiInit')).then(function (d) { S.data = d; store('init', d); if (S.mode === 'score') route(); flush(); })
     .catch(function (e) {
       var d = load('init', null);
       if (d) { S.data = d; if (S.mode === 'score') { setErr('Offline'); route(); } return; }
